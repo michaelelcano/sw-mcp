@@ -69,7 +69,7 @@ namespace SwMcp
             object rangesObj; a.TryGetValue("ranges", out rangesObj);
             Dictionary<string, object> rangeArgs = rangesObj as Dictionary<string, object>;
             if (rangesObj != null && rangeArgs == null)
-                return ToolResult.Error("ranges must be an object that maps a parameter name to [low, high] in the parameter's own unit (mm, degrees or a count), for example {\"plate_w\": [100, 150]}. Nothing was changed.");
+                return ToolResult.Error("ranges must be an object that maps a parameter name to [low, high] in the unit the parameter is written in (mm, inches for a value written in inches, degrees or a count), for example {\"plate_w\": [100, 150]}. Nothing was changed.");
 
             List<SwLib.ParInfo> ps = WithLib(doc, new StringBuilder(), delegate { return SwLib.ParRead.List(); });
             Dictionary<string, SwLib.ParInfo> byName = new Dictionary<string, SwLib.ParInfo>(StringComparer.OrdinalIgnoreCase);

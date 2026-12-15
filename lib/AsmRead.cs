@@ -341,7 +341,7 @@ namespace SwLib
                 else
                 {
                     int st = Status(c);
-                    if (st == 3) place = "floating, fully placed";
+                    if (st == 3) { string mw = MovesWithin(asm, c, mates); place = mw == "" ? "floating, fully placed" : "floating, fully placed by SOLIDWORKS' reading, but " + mw; }
                     else if (st == 4) place = "floating, over defined";
                     else if (st >= 5) place = "floating, no solution (constrained status " + st + ")";
                     else if (st != 2) place = "floating, placement unreadable (constrained status " + st + ")";
@@ -451,6 +451,28 @@ namespace SwLib
         }
 
         // The mate's driving dimension, D1@<mate> (PROBES P71), in mm or degrees; NaN when it has none.
+        // SOLIDWORKS reads a component as fully constrained (status 3) when a limit mate is all that holds one of its motions,
+        // though it still moves within the range (a 20-part test assembly, 2026-12-15). "" when the component has no limit mate, or when
+        // its other mates hold everything; else "it moves within the limit mate 'Lid stop' (range 0 to 110 deg): it still turns
+        // about X". When the other mates cannot all be followed, the motion is left out and the text says "unless another mate
+        // holds that motion".
+        internal static string MovesWithin(IModelDoc2 asm, IComponent2 c, List<AsmMateInfo> mates)
+        {
+            try
+            {
+                string name = c.Name2; List<string> lim = new List<string>();
+                foreach (AsmMateInfo m in mates)
+                    if (m.Involves(name) && !m.Suppressed && m.Kind.EndsWith(" limit", StringComparison.Ordinal)) lim.Add(("'" + m.Name + "' " + LimitText(asm, m.Name)).Trim());
+                if (lim.Count == 0) return "";
+                string fix; AsmFree fr = FreeOf(asm, c, mates, out fix); string t = fr.Text();
+                if (t == "" && fr.Exact) return "";
+                string within = "it moves within the limit mate" + (lim.Count > 1 ? "s " : " ") + string.Join(" and ", lim.ToArray());
+                if (t != "" && fr.Exact) return within + ": " + t;
+                return within + ", unless another mate holds that motion";
+            }
+            catch { return ""; }
+        }
+
         // "(range 10 to 30 mm)" for a distance or angle limit mate, read from its definition (PROBES P99); "" when unreadable.
         internal static string LimitText(IModelDoc2 asm, string mate)
         {

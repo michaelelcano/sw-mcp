@@ -9,6 +9,14 @@ with sw_api_docs).
    - A native fault skips the script's own finally blocks, so preferences and sketch-manager state are restored by sw-mcp.exe
      around the script, never only by the script itself [Faults].
    - Never set IMassProperty2.AccuracyLevel, because it changes document state [P18].
+   - Never close a document from a script (ISldWorks.CloseDoc) while one of its motion studies is showing, and never answer the
+     prompt "Update Initial Animation State" after its document has closed: that crashed SOLIDWORKS (access violation in its
+     animation module). A study a script makes or activates stays showing. Leave it with
+     IMotionStudyManager.ActivateMotionStudy("Model") (IMotionStudy has no Deactivate), change the model only on the Model tab,
+     and end the script there. The prompt comes when a study is shown whose start keys no longer match the model, and it can
+     open inside the script at any later call, which then waits for sw_dialog. sw_session close, deliver and restore bring
+     the Model tab forward themselves and answer that prompt No (the animation is left as it is) while the document is still
+     open [P100].
    - IEquationMgr.set_Disabled deleted an equation, and get_Disabled reads true for every index except 0 on a clean part.
      EvaluateAll returning -1 and Status provide no health signal [P47].
    - Never run a script with toggle 100 on, because a "make driven?" prompt blocks SOLIDWORKS, or with toggle 10 on, because
@@ -103,6 +111,8 @@ with sw_api_docs).
    - IBody2.GetMassProperties can be about 1 ppm off the document-level value [P18].
    - SaveAs3 with options 11 (Silent, Copy, AvoidRebuildOnSave) keeps the open document's title, path, and unsaved flag [P37].
    - STEP in a coordinate system is exact, whereas STL is moved to positive space [P26].
+   - IDrawingDoc.Create3rdAngleViews2(path) returns False and makes no view unless the model is open in its own window; open
+     it with sw_session open before the drawing is made. CreateDrawViewFromModelView3 loads the file itself [P101].
 
 8. Sheet metal (all in sw_guide sheet-metal's library).
    - Feature data must be typed, because late-bound AccessSelections throws and no change takes effect [P39, P39b].

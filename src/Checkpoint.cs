@@ -131,6 +131,8 @@ namespace SwMcp
             if (twin != null) return ToolResult.Error("REFUSED: " + twin + " is also open with the title '" + title + "', and SOLIDWORKS cannot open " + path + " again while it is, so a restore would leave it closed. Close that document first. Nothing was restored.");
             // Only a file this server made, or one in its work folder, is ever written over (DESIGN K1).
             if (!(Created.Contains(path) || InWorkDir(path))) return ToolResult.Error("REFUSED: restore writes the checkpoint over " + path + ", which is not a file this server created. Nothing was restored.");
+            string mnote; string mwhy = MotionCloseGuard(app, doc, out mnote);   // the part is closed below: never with a motion study showing
+            if (mwhy != null) return ToolResult.Error("REFUSED: " + mwhy + " Nothing was restored.");
             List<CpEntry> all = CpList(path);
             if (all.Count == 0) return ToolResult.Error("No checkpoints of " + title + ", so there is nothing to restore. Nothing was changed.");
             string want = A.S(a, "name", "").Trim();

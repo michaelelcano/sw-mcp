@@ -50,6 +50,8 @@ made; if the script has activated another document, they refuse and change nothi
      Asm.Coincident("Pin on plate centre Z", pin.Plane("Front Plane"), "Front Plane");          flip: true faces them opposite
      Asm.Concentric("Pin in hole", pin.Face("Pin side"), plate.Face("Hole wall"));             two cylindrical faces or axes
      Asm.Distance("Pin lift", pin.Plane("Top Plane"), plate.Plane("Top Plane"), 2, "lift");     mm; param optional; flip: true
+     Asm.Distance("Bearing gap", hub.Face("Hub seat"), base.Face("Bearing face"), 0.5, opposed: true);  two faces that look at
+                                                                   each other across the gap (DistanceLimit takes opposed too)
      Asm.Angle("Lid open", lid.Plane("Front Plane"), box.Plane("Top Plane"), 30, "lid_angle");  degrees
      Asm.Parallel("Pin square", pin.Plane("Front Plane"), plate.Plane("Front Plane"));        holds turning only
      Asm.Perpendicular("Arm square", arm.Plane("Front Plane"), base.Plane("Top Plane"));      holds one turn only
@@ -68,6 +70,17 @@ made; if the script has activated another document, they refuse and change nothi
      data, which PROBES P78 confirmed: CreateMateData gives the typed data, its members take their values, and each mate made reads
      back as a mate with both ends (an angle mate's value reads in radians). Width, ProfileCenter, Symmetric,
      Tangent, Perpendicular, Concentric with lockRotation and the two limits are confirmed by PROBES P99 and test t37.
+   - Which way a mate turns a part. Two datum planes or axes: flip false keeps them looking the same way, flip true opposite.
+     Two faces of solids: Coincident with flip false leaves them flush (side by side, looking the same way), and a seat, one
+     part face on face on the other, is flip: true; the call says so when both ends are faces. A gap between two faces that
+     look at each other is Distance with opposed: true. Concentric with a face at either end keeps the part pointing the way
+     it points now (a cylinder's axis direction is SOLIDWORKS' choice), so insert the part the right way up first; two datum
+     axes are aligned as their parts define them.
+   - Width and ProfileCenter leave a half turn open: Width let a jaw turn end for end in its slot, and ProfileCenter came back
+     turned 180 deg on a later rebuild (a 20-part test assembly, 2026-12-15). Hold the direction with one more mate (two mid-planes
+     Coincident, or a Parallel mate), or use plane mates instead.
+   - A limit mate holds no freedom, yet SOLIDWORKS reads the component as fully placed. The mate's line, sw_inspect and
+     Asm.Close say "moves within the limit mate ... (range ...)" when nothing else holds that motion.
    - Mate by intent, as a sketch is related by intent: "centred in the slot" is Width, not two distances kept equal; "sits
      centred on the boss" is ProfileCenter; "mirror images" is Symmetric; "must not spin" is lockRotation; "slides between stops"
      is a limit, which holds no freedom (the component still moves within the range) and prints its range.

@@ -43,7 +43,7 @@ namespace SwMcp
                 "On an assembly, health applies the library's assembly rules (SwLib.AsmRead.Problems, lib/AsmRead.cs: how each component is placed and mated) in the same ERROR / NOTE line format, " +
                 "after a first line with the component and mate counts, and ends with the same HEALTH line; feature then keeps findings whose subject contains the text. The parts' own rules run on each part: open it and run health there. " +
                 "flex: sets each parameter to the ends of a range (given, or x0.8/x1.25 lengths, +-10 % angles, +-1 counts), rebuilding after each, reports what breaks and puts the part back; parts this server created only. " +
-                "parameters: the names to flex (default every plain parameter that drives something; expressions are skipped and listed); ranges: name -> [low, high] in the parameter unit; max_cases: default 40. " +
+                "parameters: the names to flex (default every plain parameter that drives something; expressions are skipped and listed); ranges: name -> [low, high] in the unit the parameter is written in (mm; inches for a value written in inches such as 0.25in; degrees; a count); max_cases: default 40. " +
                 "It reports FLEX: n of m cases rebuild cleanly. A case also fails when a feature no longer makes any face, a sketch gains dangling relations, or (in a part with a mirror) " +
                 "the part is no longer symmetric about a standard plane it was symmetric about. " +
                 "suppress: the robustness test: each detail feature (not the core: Ft.Core names it, else the first body feature and shells), fillet, chamfer and pattern is suppressed alone " +
@@ -71,7 +71,7 @@ namespace SwMcp
                 "'feature':{'type':'string','description':'health: only findings on sketches, features and dimensions whose name contains this text'}," +
                 "'verbose':{'type':'boolean','description':'health: also list what was checked'}," +
                 "'parameters':{'type':'array','items':{'type':'string'},'description':'flex: parameter names (default: every plain parameter that drives something)'}," +
-                "'ranges':{'type':'object','description':'flex: name -> [low, high] in the parameter unit (mm, deg, count)'}," +
+                "'ranges':{'type':'object','description':'flex: name -> [low, high] in the unit the parameter is written in (mm, inches for a value written in inches, deg, count)'}," +
                 "'max_cases':{'type':'integer','description':'flex: default 40'}," +
                 "'path':{'type':'string','description':'compare: full path of a STEP file (.step or .stp); interference: the other part, a .SLDPRT or a STEP file (leave out on an assembly: its components are checked)'}," +
                 "'transform':{'type':'array','description':'compare and interference: 16 numbers, a 4x4 matrix row by row, translation in mm as numbers 4, 8 and 12, applied to the STEP bodies or the other part (default identity)'}," +

@@ -1137,6 +1137,101 @@ per mate, each made with `CreateMateData(type)`, its typed data filled, then `Cr
 - `AsmRead.FreeOf` read "it moves freely" for every one of them: mates made outside `Asm` have no record, so the free read has nothing
   to work from (the library's own mates now record their kind).
 
+## P100 A motion study showing when its document closes (crash 2026-12-15, 12:54 am PST, SOLIDWORKS pid 13044; probed live the same day until 12:26 pm PST, in-process host, pid 1204, scratch assemblies `sw-mcp-work\motion_probe\` and `tests\t38_motion.SLDASM`)
+
+**The crash.** An assembly this server built had a motion study showing whose start keys no longer matched the model. `sw_session
+close` (discard) answered "Closed ... Active document now: none", and SOLIDWORKS then showed the prompt **"Update Initial
+Animation State"** ("Due to model changes, the following components or features cannot be set to their previously-specified
+locations or values at the start of the animation ... Yes / No") with no document open. Pressing No killed SOLIDWORKS.
+`swxJRNL.BAK` ends with `SetTime(0)`, `EditRebuild3`, `CloseDoc`, then a stack in sldanimateu (nearest symbols
+`uiCreateMotionReportCmd_c::~uiCreateMotionReportCmd_c`, twice) called from mfc140u; `SolidWorksPerformance.log` (in the CXPA zip)
+has `Access Violation at 694C624F435F7573 ... attempt to write`. That address is text (the bytes read "su_CObLi"): a pointer
+overwritten by a string, so an object used after it was freed. The prompt's handler ran on a study that went with the document.
+The Windows event log has no entry for it. Not reproduced on purpose (it costs the session, and the sign-in is the user's).
+
+**When SOLIDWORKS asks** (two pegs, a distance mate driven by a parameter, Motion Study 1 keyed):
+- The model is changed on the Model tab (the mate's parameter, 30 to 10 mm), then the study is shown again
+  (`IMotionStudy.Activate`, `SetTime(0)`): the prompt opens after the script has returned, between 0.2 and 1 s later (it is
+  posted; a `sw_dialog` call 0.17 s after the script did not list it yet).
+- A study left in that state asks again at the next event while it shows: after a save, after a script that only read, after
+  the change to the Model tab. Answered once on the Model tab, it did not come back (rebuild, save, close).
+- No prompt: a study just made (`CreateMotionStudy`, which shows it at once), a study that was never keyed, a study keyed
+  and changed without leaving it, and (one run) a stale study that a script showed and left again before it returned.
+- From out of process the prompt was open 9 ms after `ActivateMotionStudy("Model")` returned.
+- The prompt can also open inside a script: in one run the calls after `Activate` (`SetTime(0)`, `EditRebuild3`) opened it
+  three times inside the script, which waited at each one until it was answered and outlived its 120 s limit. The dialog
+  lists what no longer fits: "D1@Gap@... - mate dimension value" and "Peg B - position".
+- And inside `Activate` itself: with `Activate` as the script's last call the prompt came after the script in nine runs and
+  inside the call in one (1:53 pm PST). The script waits there; answered No through `sw_dialog` (document open) it ended, and
+  the close that followed asked once more on the tab change and the guard answered it.
+- Answered while its document is open, the prompt is harmless: No pressed more than a dozen times that day (by hand and by
+  the guard) and Yes three times the night before, no crash. No leaves the animation unchanged and nothing in the document changes.
+- The API closes a document under that prompt or just before it opens: the close that crashed came 14 s after a script that
+  had shown the stale study, and nothing checked for a dialog in between.
+
+**Leaving a study.** `IMotionStudy` has no Deactivate (members read from the interop: Activate, IsActive, Calculate, Play, Stop,
+SetTime, GetTime, SetDuration, StudyType, CreateDefinition, CreateFeature, SaveToAVI and others).
+`IMotionStudyManager.ActivateMotionStudy("Model")` returns True and every study's `IsActive` reads False afterwards; `""`,
+`"model"` and `"3D Views"` return False. The name is the tab's, so English only. `swCommands_e` has no command for the Model tab.
+A document saved with a study showing opens on its Model tab.
+
+**Consequence** (`Session.MotionCloseGuard`, test t38): before `sw_session close`, `close_scratch`, `deliver`, `restore`, the
+rollback of a failed script and the save that closes an assembly to save its parts, the server brings the Model tab forward when
+a study is showing, waits up to 3 s for the prompt, presses No, and refuses the close when the prompt stays or the tab cannot
+be changed. `sw_dialog` refuses to answer that prompt while no document is open.
+
+**Verified** (2026-12-15, 1:13 to 2:01 pm PST, SOLIDWORKS pid 8212 after a restart). t38: 35 steps, 0 failed expectations,
+four runs. The guarded close ran in the state that crashed seven times (five in test runs, two from the live session): the
+Model tab came forward, the prompt was answered No, the assembly closed, no dialog was left and SOLIDWORKS went on. One more
+t38 run stopped in its own script (the prompt inside `Activate`, above), not in the guard; the test now answers that prompt
+and reads the script's result from `sw_status` (drive.py step `when`), a path no run has taken since. The other close paths on
+the same build: t05, t08, t12g, t15, t17, t18, t19, t23, t26, t28, t29, t37, T5 and T6, each 0 failed expectations. Not
+tested: `sw_dialog` refusing the prompt with no document open (that state cannot be made safely).
+
+## P101 Create3rdAngleViews2 needs the model open in its own window (live 2026-12-15, 1:28 to 1:50 pm PST, in-process host, SOLIDWORKS pid 8212; test t03 on `sw-mcp-work\t01_plate.SLDPRT`)
+
+- No document open: `IDrawingDoc.Create3rdAngleViews2(path)` returned False and made no view. In the same script
+  `CreateDrawViewFromModelView3(path, "*Isometric", ...)` then made its view from the same file, so the file itself loads.
+- The model loaded only as the reference of another open drawing (listed "not visible"): False again.
+- The model open in its own window: True, three views, 6 model dimensions brought in (12:59 am and 1:49 pm PST after t01; 1:50 pm
+  PST with `sw_session open` on the file as the test's own step and nothing else open).
+- t03 had passed only because t01 leaves the plate open. Run alone it failed, and the drawing a failed run leaves open keeps
+  the plate loaded, so t01's `save_as` was then refused (it never writes over an open document's file). t03 now opens the
+  plate itself.
+
+## P102 Which way a mate turns a part: a test assembly's retries, and the library changes (2026-12-15, 2:11 to 2:32 pm PST, in-process host, SOLIDWORKS pid 8212; test t37 and a scratch copy of a 20-part articulated test assembly)
+
+A 20-part articulated test assembly (67 mates) had to make every mate through its own helper: make it, check that no component
+turned more than 135 deg off the pose it was inserted in, delete it and make it the other way when one did. Its last full run
+(12:30 am PST) retried 13 mates: 9 concentric mates with a named cylindrical face at one or both ends, 2 distance mates on the
+wrong side, a tangent and one that over-defined. What the library did, and does now:
+
+- **Concentric.** With a named face the mate was ALIGNED, and which way a cylinder's axis runs is SOLIDWORKS' choice, so the
+  part turned end for end in 9 of 11 such mates. Only a face found by shape took swMateAlignCLOSEST. Now a face of either kind
+  at either end takes CLOSEST: t37 mates one pin as inserted and one turned upside down first to the same hole, and each keeps
+  its own way up (Y axis 1 and -1). Two datum axes stay ALIGNED. The assembly's build stage on a scratch copy: 1 retry instead of
+  10 (the distance mate 'J1 bearing gap', wrong side first), HEALTH clean, interference none.
+- **Coincident between two faces.** flip false leaves them flush (side by side, looking the same way): a tab's bottom face on a
+  base's top face turned the tab over into the base. A seat is flip: true (tab upright at y = 10). Unchanged; the call now
+  prints "Both faces look the same way (flush) ... pass flip: true" when both ends are planar faces and flip is false.
+- **Distance between two faces that look at each other** could not be made: the mate was always ALIGNED and flip is the side of
+  the dimension. New argument opposed: true (ANTI_ALIGNED) on Asm.Distance and Asm.DistanceLimit: the tab 5 mm above the base's
+  top face, upright (y = 15). The mate's record stays "distance".
+- **Limit mates.** With two plane mates and a distance limit as the only thing on its third direction, SOLIDWORKS reads the pin
+  as fully constrained (status 3), and the library said "fully placed". It now says "reads fully placed in SOLIDWORKS, but it
+  moves within the limit mate 'Pin D travel' (range 10 to 30 mm): it still slides along Y" (the mate's line, sw_inspect
+  components, and a sentence at Asm.Close). A component whose other mates hold that motion still reads fully placed.
+- **Width and ProfileCenter** leave a half turn open (a jaw turned end for end in its slot under Width; a ProfileCenter mate came
+  back turned 180 deg on a later rebuild). Seen on the fixture, not probed again; the guide says to hold the direction with
+  one more mate.
+- **Flex ranges** for a parameter written in inches are in inches (guide checks said so; the tool description said mm). Wording
+  fixed, behaviour unchanged.
+
+Not built: mates that keep a posed component where it is in general (the least-movement choice of alignment and side for
+every mate kind, which would replace the fixture's helper), and Asm.Insert with an orientation.
+
+Regressions on this build, all 0 failed: t37 (22 steps, with the new cases), t28, t29, t30, t22, T8, t12f.
+
 ## Other observations
 
 - **SOLIDWORKS memory over a long test session (2026-12-12).** After about 24 h and 708 new documents in one SOLIDWORKS session

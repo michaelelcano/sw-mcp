@@ -50,8 +50,8 @@ The rules themselves are in sw_guide modeling-rules, and section 5 of sw_guide i
      flex a copy (sw_session save_as with copy true) and throw the copy away.
    - The check prints "FLEX: n of m cases rebuild cleanly." followed by the cases.
    - parameters takes the names to test (by default, every plain parameter that drives something, with expressions skipped and
-     listed). ranges takes {"leg_a": [40, 90]} in each parameter's own unit (mm, degrees, or counts as whole numbers of at least
-     1). Without a range, a length goes to x0.8 and x1.25, an angle goes +-10 %, and a count goes +-1. max_cases: 40.
+     listed). ranges takes {"leg_a": [40, 90]} in the unit each parameter is written in (mm, inches for a value written in inches,
+     degrees, or counts as whole numbers of at least 1). Without a range, a length goes to x0.8 and x1.25, an angle goes +-10 %, and a count goes +-1. max_cases: 40.
    - A parameter written in inches ("12in", as Sm.SetIn writes it) is flexed in inches: its range is in inches, each case is
      written back as a plain decimal such as 9.6in, and the case checks that SOLIDWORKS then reads 9.6 x 25.4 mm. Other unit
      words and fractions ("1/4in" reads wrong, P42) are skipped and listed.

@@ -3,7 +3,8 @@
 # drawing's own display dimensions are then read back per view with their full model names and counted.
 import os
 from host import work, require  # work_dir from tests/host.py; the folder is made on Windows only
-# Needs t01 first: it draws sw-mcp-work\t01_plate.SLDPRT, which t01 saves.
+# Needs t01 first: it draws sw-mcp-work\t01_plate.SLDPRT, which t01 saves. The plate is opened here before the drawing is
+# made: Create3rdAngleViews2 returns False for a model that is not open in its own window (PROBES P101).
 OUT = work()
 MODEL = require(os.path.join(OUT, "t01_plate.SLDPRT"), "tests/t01_build_part.py")
 VIEWS = r'''
@@ -30,6 +31,8 @@ print("J1 drawing dimensions: " + names.Count + " (" + string.Join("; ", names.T
 STEPS = [
     ("sw_session", {"action": "close", "name": "t03_plate_drawing", "discard": True}),
     ("sw_api_docs", {"query": "enum:swImportModelItemsSource_e;enum:swInsertAnnotation_e;enum:swDwgPaperSizes_e"}),
+    ("sw_session", {"action": "open", "path": MODEL}),
+    ("expect_error", False),
     ("sw_session", {"action": "new", "kind": "drawing", "paper": "A3"}),
     ("expect_error", False),
     ("sw_exec", {"code": VIEWS}),

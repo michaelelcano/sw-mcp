@@ -1563,6 +1563,14 @@ namespace SwMcp
         }
 
         // ---------------------------------------------------------------- dialog
+        // Open documents, or -1 when SOLIDWORKS cannot be asked now (a call is pending, or it gave no answer in 5 s).
+        static int OpenDocCount()
+        {
+            if (Sw.PendingText() != null) return -1;
+            try { return (int)Sw.Run("sw_dialog", 5000, delegate { return (object)Sw.App.GetDocumentCount(); }); }
+            catch (CrashException) { throw; }
+            catch { return -1; }
+        }
         static ToolResult Dialog(Dictionary<string, object> a)
         {
             string action = A.S(a, "action", "list"); int[] pids = Sw.RunningPids();
@@ -1580,6 +1588,11 @@ namespace SwMcp
                 foreach (DialogInfo d in all)
                 {
                     if (title != "" && d.Title.ToLowerInvariant().IndexOf(title) < 0) continue;
+                    // "Update Initial Animation State" with no document open belongs to a document that has closed, and answering it
+                    // crashed SOLIDWORKS 2027 SP0 (2026-12-15, Session.MotionCloseGuard). With a document open it is answered as any other.
+                    if (d.Title.IndexOf(Session.AnimationPromptTitle, StringComparison.OrdinalIgnoreCase) >= 0 && OpenDocCount() == 0)
+                        return ToolResult.Error("REFUSED: \"" + d.Title + "\" is open while no document is open, so it belongs to a document that has closed, and " + Session.AnimationCrash +
+                            " (access violation in its animation module). Nothing was pressed. No safe answer is known: tell the user, who can answer it in SOLIDWORKS and start SOLIDWORKS again if it crashes (no document is open to lose).");
                     // A save prompt answered with Save or Yes writes files, possibly the user's own: only when the user asked.
                     // English UI only: the prompt is recognised by its English words (Save, Yes, Don't Save). SOLIDWORKS draws many of its
                     // prompts itself (buttons read through UI Automation, with no control id), so no mark of a save prompt holds in every
@@ -1599,7 +1612,13 @@ namespace SwMcp
                 return ToolResult.Error("No open dialog" + (title != "" ? " with a title containing '" + title + "'" : "") + ". " + Sw.BlockingText());
             }
             StringBuilder sb = new StringBuilder();
-            if (all.Count == 0) sb.Append("No standard dialogs are open. "); else foreach (DialogInfo d in all) sb.Append("Dialog " + d + "\n");
+            if (all.Count == 0) sb.Append("No standard dialogs are open. ");
+            else foreach (DialogInfo d in all)
+            {
+                sb.Append("Dialog " + d + "\n");
+                if (d.Title.IndexOf(Session.AnimationPromptTitle, StringComparison.OrdinalIgnoreCase) >= 0)
+                    sb.Append("  (No leaves the animation as it is. Answer it only while its document is open: " + Session.AnimationCrash + ".)\n");
+            }
             foreach (int pid in pids) foreach (DialogInfo d in Win.Popups(pid)) sb.Append("Non-modal popup " + d + " (no title, no buttons, SOLIDWORKS not blocked: nothing to answer)\n");
             foreach (int pid in pids) if (!Win.MainWindowEnabled(pid)) { List<string> ow = Win.OtherWindows(pid); sb.Append("The main window is disabled (something modal is open)" + (ow.Count > 0 ? "; other windows: " + string.Join(", ", ow.ToArray()) : "") + "; use action screenshot to see it. "); }
             string pend = Sw.PendingText(); if (pend != null) sb.Append("API: " + pend + ".");

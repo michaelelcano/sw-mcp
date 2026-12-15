@@ -57,6 +57,33 @@ Asm.Insert(@"__TAB__", "Tab S1", -20, 30, -30); Asm.Insert(@"__TAB__", "Tab S2",
 Asm.Insert(@"__PIN__", "Pin T", -60, 30, 0); Asm.Insert(@"__PIN__", "Pin P", -60, 30, 40);
 Asm.Insert(@"__PIN__", "Pin C", 25, 30, 0); Asm.Insert(@"__PIN__", "Pin D", 60, 30, 40);
 Asm.Insert(@"__TAB__", "Tab A", 60, 30, -40); Asm.Insert(@"__TAB__", "Tab F", 25, 40, 0);
+Asm.Insert(@"__TAB__", "Tab G", -25, 40, 15); Asm.Insert(@"__TAB__", "Tab H", -25, 40, -15);
+Asm.Insert(@"__PIN__", "Pin U", 25, 60, 0); Asm.Insert(@"__PIN__", "Pin V", 25, 100, 0);
+"""
+
+# 2026-12-15 (found on a 20-part articulated test assembly): a concentric mate with a named face at either end keeps the part pointing the way it points
+# (Pin U as inserted, Pin V turned upside down first: each keeps its own way up); a distance mate between two faces that look at
+# each other (opposed); a coincident mate between two faces says when they end up flush; a limit mate that is all that holds a
+# motion is reported as moving within its range, not as plain "fully placed".
+FACES = r"""
+AsmComp b = Asm.Comp("Base");
+Func<string, double[]> X = n => (double[])((IMathTransform)AsmRead.FindComp(doc, n).Transform2).ArrayData;
+IComponent2 pv = AsmRead.FindComp(doc, "Pin V");
+double[] up = X("Pin V"); up[0] = 1; up[1] = 0; up[2] = 0; up[3] = 0; up[4] = -1; up[5] = 0; up[6] = 0; up[7] = 0; up[8] = -1;   // half a turn about X
+pv.Transform2 = (MathTransform)((IMathUtility)app.GetMathUtility()).CreateTransform(up); doc.EditRebuild3();
+print("Pin V before: y axis " + Ctx.N(X("Pin V")[4]));
+Asm.Concentric("Pin U in hole", Asm.Comp("Pin U").Face("Pin side"), b.Face("Hole wall"));
+Asm.Concentric("Pin V in hole", Asm.Comp("Pin V").Face("Pin side"), b.Face("Hole wall"));
+print("Pin U y axis " + Ctx.N(X("Pin U")[4]) + ", Pin V y axis " + Ctx.N(X("Pin V")[4]));
+Asm.Distance("Tab G over base", Asm.Comp("Tab G").Face("Tab bottom"), b.Face("Base top"), 5, opposed: true);
+print("Tab G y " + Ctx.N(X("Tab G")[10] * 1000) + ", y axis " + Ctx.N(X("Tab G")[4]));
+Asm.Coincident("Tab H flush", Asm.Comp("Tab H").Face("Tab bottom"), b.Face("Base top"));
+Asm.DeleteMate("Tab H flush");
+Asm.Coincident("Tab H seated", Asm.Comp("Tab H").Face("Tab bottom"), b.Face("Base top"), flip: true);
+print("Tab H y " + Ctx.N(X("Tab H")[10] * 1000) + ", y axis " + Ctx.N(X("Tab H")[4]));
+// Pin D: three plane mates, one of them the limit, so the limit is all that holds its travel along Y
+Asm.Coincident("Pin D on X", Asm.Comp("Pin D").Plane("Right Plane"), b.Plane("Right Plane"));
+Asm.Coincident("Pin D on Z", Asm.Comp("Pin D").Plane("Front Plane"), b.Plane("Front Plane"));
 """
 
 MATES = r"""
@@ -122,6 +149,19 @@ STEPS += [
     ("expect", "refused: Asm.DistanceLimit 'Bad travel': give 0 <= min < max and min <= mm <= max (mm 40, min 10, max 30)"),
     ("expect", "Mate 'Pin D travel': distance limit 20 mm (range 10 to 30 mm), Pin D Top Plane to Base Top Plane."),
     ("expect", "Mate 'Tab A swing': angle limit 30 deg (range 0 to 90 deg), Tab A Front Plane to Base Front Plane."),
+
+    ("sw_exec", {"code": FACES, "render": False}),
+    ("expect_error", False),
+    ("expect", "Pin V before: y axis -1"),
+    ("expect", "Pin U y axis 1, Pin V y axis -1"),
+    ("expect", "Mate 'Tab G over base': distance 5 mm, Tab G face 'Tab bottom' to Base face 'Base top'. Tab G is not fully placed yet: it still slides along X and Z and turns about Y."),
+    ("expect", "The two ends look at each other across the gap (opposed)."),
+    ("expect", "Tab G y 15, y axis 1"),
+    ("expect", "Both faces look the same way (flush). For one part seated on the other, face on face, pass flip: true."),
+    ("expect", "Tab H y 10, y axis 1"),
+    ("expect", "Pin D reads fully placed in SOLIDWORKS, but it moves within the limit mate 'Pin D travel' (range 10 to 30 mm): it still slides along Y"),
+    ("sw_inspect", {"sections": ["components"]}),
+    ("expect", "but it moves within the limit mate 'Pin D travel' (range 10 to 30 mm)"),
 
     ("sw_exec", {"code": FILLET, "render": False}),
     ("expect_error", False),

@@ -10,6 +10,11 @@ A steps file defines STEPS, a list of tuples run in order:
   ("expect_lines_at_most", n)     the previous result's text has at most n lines (images not counted)
   ("expect_images", n)            the previous result carried exactly n images
   ("stop_on_error", True)         stop at the first tool call that returns an error
+  ("require", "text")             as expect, and the run stops here when it fails: for a result the later steps are unsafe without
+                                  (t38: the close guard must have answered SOLIDWORKS' prompt before a document is really closed)
+  ("when", "text", step)          run step (any step of this list's kinds) only when the previous result contains text; otherwise
+                                  it is skipped and the previous result stays (t38: SOLIDWORKS opens a prompt inside a script
+                                  in some runs and after it in others)
   ("capture", (var, regex))       store the regex's first group from the previous result; a later string argument containing {var}
                                   gets it, and so does the text of a later expect, expect_not or expect_re (for titles such as
                                   Part48 that a test cannot know ahead)
@@ -224,6 +229,12 @@ def main():
 
     try:
         for si, step in enumerate(steps):
+            if step[0] == "when":
+                hit = step[1] in last_text
+                print("   when %r: %s" % (step[1], "yes" if hit else "no, skipped %s" % step[2][0]))
+                if not hit:
+                    continue
+                step = step[2]
             name, arg = step[0], step[1]
             current = state["current"]
             if name == "capture":
@@ -331,6 +342,13 @@ def main():
                 continue
             if name == "expect_not":
                 fails += check(arg not in last_text, "expect_not %r" % arg)
+                continue
+            if name == "require":
+                ok = arg in last_text
+                fails += check(ok, "require %r" % arg)
+                if not ok:
+                    print("\nSTOPPED: step %d did not give what the later steps need (require)" % k)
+                    break
                 continue
             if name == "expect_re":
                 fails += check(re.search(arg, last_text, re.M) is not None, "expect_re %r" % arg)

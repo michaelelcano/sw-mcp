@@ -187,7 +187,15 @@ public static class __Script {
             return new string(c);
         }
 
+        // A script that touches a motion study can leave SOLIDWORKS' prompt "Update Initial Animation State" on its way: it opens up to
+        // 1 s after the script has returned. Session.MotionCloseGuard waits that long when a close follows such a script at once.
         static ToolResult Exec(Dictionary<string, object> a)
+        {
+            bool motion = (A.S(a, "code", "") + A.S(a, "members", "")).IndexOf("MotionStud", StringComparison.Ordinal) >= 0;
+            try { return ExecBody(a); }
+            finally { if (motion) Session.MotionScriptEndUtc = DateTime.UtcNow; }
+        }
+        static ToolResult ExecBody(Dictionary<string, object> a)
         {
             Stopwatch_ clock = new Stopwatch_(); int limitMs = TimeoutMs(a, ExecTimeoutMs);
             string code = A.S(a, "code", ""), members = A.S(a, "members", ""); if (code.Trim() == "") return ToolResult.Error("code is empty.");
@@ -609,6 +617,8 @@ public static class __Script {
             try { if (OpenSketch.Of(now) != null) now.SketchManager.InsertSketch(true); } catch { } // a sketch the script left open (its edits go with the document)
             string twin = Session.OtherWithTitle(app, now);
             if (twin != null) return "NOT RESTORED: " + twin + " is also open with the title '" + title + "', and SOLIDWORKS cannot open " + path + " again while it is, so the document was not closed and the script's changes are still in it. Close that document, then close this one discarding changes (sw_session close with discard true) and open " + path + ".";
+            string mnote; string mwhy = Session.MotionCloseGuard(app, now, out mnote);   // never closed with a motion study showing
+            if (mwhy != null) return "NOT RESTORED: " + mwhy + " The document was not closed, so the script's changes are still in it.";
             string own = ""; try { own = now.GetPathName(); } catch { }
             app.CloseDoc(own != "" ? own : title);   // by path
             foreach (IModelDoc2 d in Session.OpenDocs(app)) { string dp = ""; try { dp = d.GetPathName(); } catch { } if (string.Equals(dp, path, StringComparison.OrdinalIgnoreCase)) return "NOT RESTORED: " + title + " did not close, so the script's changes are still in it. Close it discarding changes (sw_session close with discard true) and open " + path + "."; }

@@ -227,6 +227,12 @@ namespace SwMcp
         {
             fail = null; names = "";
             string asmPath = asmDoc.GetPathName(), asmTitle = asmDoc.GetTitle(); int e0 = 0, w0 = 0, err = 0;
+            string mnote; string mwhy = MotionCloseGuard(app, asmDoc, out mnote);
+            if (mwhy != null)
+            {
+                fail = "SOLIDWORKS refused to save " + refused.Count + " changed part(s) of " + asmTitle + " while it is open, and the assembly was not closed to save them: " + mwhy + " Nothing else was done.";
+                return null;
+            }
             int kept = KeepPurposeNames(asmDoc);
             if (!asmDoc.Save3(1, ref e0, ref w0))
             {
@@ -358,6 +364,140 @@ namespace SwMcp
             if (ms > 0) Thread.Sleep(ms);
         }
         const int DontRebuildOnActivation = 1; // swRebuildOnActivation_e.swDontRebuildActiveDoc (0 would let SOLIDWORKS ask the user)
+
+        // ---------------------------------------------------------------- motion studies and closing a document (2026-12-15, PROBES P100)
+        // SOLIDWORKS 2027 SP0 crashed (access violation in sldanimateu on a pointer overwritten with text: a study used after it was
+        // freed) when its prompt "Update Initial Animation State" was answered after the document it belongs to had closed. SOLIDWORKS
+        // raises that prompt when a motion study is shown whose start keys no longer match the model (the model was changed on the
+        // Model tab since), and again at later events while the study shows, leaving it included. The prompt is posted: it opens 0.2
+        // to 1 s after the call that caused it, and the API closes a document under it or before it opens. So no document is closed
+        // while one of its motion studies is showing or while that prompt is open. MotionCloseGuard brings the Model tab forward first
+        // (IMotionStudyManager.ActivateMotionStudy("Model"); IMotionStudy has no Deactivate) and waits for the prompt while the
+        // document is still open; there No ("leave the animation unchanged") is safe and changes nothing in the document, so the guard
+        // answers it and the close goes on. A document always opens on its Model tab, so one this server opened and closes in the
+        // same call needs no guard. English UI only: the tab is named "Model" and the prompt is known by its English title; on
+        // another language the study stays showing and the close is refused. The members are called through IDispatch: this build
+        // does not reference SolidWorks.Interop.swmotionstudy.
+        public static DateTime MotionScriptEndUtc = DateTime.MinValue;   // when the last sw_exec script that names a motion study returned
+        public const string AnimationPromptTitle = "Update Initial Animation State";
+        public const string AnimationCrash = "answered after its document has closed, that prompt crashes SOLIDWORKS 2027 SP0 (seen 2026-12-15)";
+        const System.Reflection.BindingFlags LateMethod = System.Reflection.BindingFlags.InvokeMethod;
+        const System.Reflection.BindingFlags LateProperty = System.Reflection.BindingFlags.GetProperty | System.Reflection.BindingFlags.InvokeMethod;
+
+        static object Late(object o, string member, System.Reflection.BindingFlags how, params object[] args)
+        {
+            if (o == null) return null;
+            try { return o.GetType().InvokeMember(member, how, null, o, args.Length == 0 ? null : args); }
+            catch (Exception e) { if (Sw.LooksDead(e) || Sw.ServerFault(e)) throw; return null; }
+        }
+
+        // The open prompts "Update Initial Animation State" (read from the windows, no API call).
+        public static List<DialogInfo> AnimationPrompts()
+        {
+            List<DialogInfo> r = new List<DialogInfo>();
+            foreach (int pid in Sw.RunningPids()) foreach (DialogInfo d in Win.Dialogs(pid))
+                if (d.Title.IndexOf(AnimationPromptTitle, StringComparison.OrdinalIgnoreCase) >= 0) r.Add(d);
+            return r;
+        }
+        static DialogInfo WaitAnimationPrompt(int ms)
+        {
+            DateTime t0 = DateTime.UtcNow;
+            while (true)
+            {
+                List<DialogInfo> p = AnimationPrompts(); if (p.Count > 0) return p[0];
+                if ((DateTime.UtcNow - t0).TotalMilliseconds >= ms) return null;
+                Thread.Sleep(100);
+            }
+        }
+
+        // Names of the motion studies of d whose tab is in front; empty for a drawing and when the Model tab is in front.
+        internal static List<string> MotionStudiesShowing(IModelDoc2 d)
+        {
+            List<string> on = new List<string>();
+            object msm = null; try { msm = d.Extension.GetMotionStudyManager(); } catch (Exception e) { if (Sw.LooksDead(e) || Sw.ServerFault(e)) throw; }
+            object[] names = Late(msm, "GetMotionStudyNames", LateMethod) as object[];
+            if (names == null) return on;
+            foreach (object n in names)
+            {
+                string name = n as string; if (string.IsNullOrEmpty(name)) continue;
+                object act = Late(Late(msm, "GetMotionStudy", LateMethod, name), "IsActive", LateProperty);
+                if (act is bool && (bool)act) on.Add(name);
+            }
+            return on;
+        }
+
+        // Before d is closed (CloseDoc, or a call that ends in one): null when the close may go on, else why not (nothing was closed).
+        // note: what was done on the way, for the caller's result ("" when no motion study was showing).
+        internal static string MotionCloseGuard(ISldWorks app, IModelDoc2 d, out string note)
+        {
+            note = "";
+            if (d == null) return null;
+            int type; string title;
+            try { type = d.GetType(); title = d.GetTitle(); } catch (Exception e) { if (Sw.LooksDead(e) || Sw.ServerFault(e)) throw; return null; }
+            // A script that touched a motion study a moment ago may have left the prompt on its way (it opens up to 1 s later).
+            double since = (DateTime.UtcNow - MotionScriptEndUtc).TotalMilliseconds;
+            if (since < 1500) WaitAnimationPrompt((int)(1500 - Math.Max(0, since)));
+            if (type != 1 && type != 2)   // a drawing has no motion studies
+                return AnimationPrompts().Count > 0 ? AnimationOpenRefusal : null;
+            List<string> on = MotionStudiesShowing(d);
+            // A prompt that is open while this document shows no study may belong to any document: nothing is closed under it, and the
+            // caller answers it. With a study showing, the reads before this point raise it, so it is answered here (else every close
+            // would be refused: after No the study still shows, and the next call's reads raise the prompt again).
+            if (on.Count == 0) return AnimationPrompts().Count > 0 ? AnimationOpenRefusal : null;
+            string studies = "motion " + (on.Count == 1 ? "study" : "studies") + " '" + string.Join("', '", on.ToArray()) + "'";
+            string ask = title + " had its " + studies + " showing, and SOLIDWORKS is asking \"" + AnimationPromptTitle + "\" (the study's start keys no longer match the model). ";
+            string todo = " Answer it with sw_dialog while the document is open (No leaves the animation as it is), then try again: " + AnimationCrash + ".";
+            // CommandInProgress off while SOLIDWORKS is given time to raise its prompt (it does its own UI work with the flag off).
+            bool cip = false; try { cip = app.CommandInProgress; if (cip) app.CommandInProgress = false; } catch { }
+            try
+            {
+                object went = null; bool switched = false; int answered = 0, after = -1;
+                for (int round = 0; round < 6; round++)
+                {
+                    List<DialogInfo> open = AnimationPrompts();
+                    if (open.Count > 0)
+                    {
+                        if (answered >= 3) return ask + "The server pressed No " + answered + " times and SOLIDWORKS asked again." + todo;
+                        if (!Win.Press(open[0], "No")) return ask + "The server found no button 'No' on it." + todo;
+                        DateTime t1 = DateTime.UtcNow; bool gone = false;
+                        while (!gone && (DateTime.UtcNow - t1).TotalMilliseconds < 5000) { Thread.Sleep(150); gone = AnimationPrompts().Count == 0; }
+                        if (!gone) return ask + "The server pressed No and the prompt is still open." + todo;
+                        answered++; continue;
+                    }
+                    if (!switched)
+                    {
+                        object msm = null; try { msm = d.Extension.GetMotionStudyManager(); } catch (Exception e) { if (Sw.LooksDead(e) || Sw.ServerFault(e)) throw; }
+                        went = Late(msm, "ActivateMotionStudy", LateMethod, "Model"); switched = true;
+                        // Seen 2026-12-15: the prompt opens 0.2 to 1 s after the study is shown or left (not at once: it is posted).
+                        DateTime t0 = DateTime.UtcNow;
+                        if (WaitAnimationPrompt(3000) == null) break;
+                        after = (int)(DateTime.UtcNow - t0).TotalMilliseconds; continue;
+                    }
+                    if (WaitAnimationPrompt(700) == null) break;   // answered on the Model tab, it does not come back
+                }
+                if (AnimationPrompts().Count > 0) return ask + "The server pressed No " + answered + " times and SOLIDWORKS asked again." + todo;
+                List<string> still = MotionStudiesShowing(d);
+                if (still.Count > 0)
+                    return title + " has its " + studies + " showing, and the Model tab could not be brought forward (IMotionStudyManager.ActivateMotionStudy(\"Model\") gave " +
+                        (went == null ? "nothing" : Convert.ToString(went)) + "; the tab has that name on an English SOLIDWORKS). A document closed with a motion study showing can leave SOLIDWORKS asking \"" +
+                        AnimationPromptTitle + "\" after the close, and " + AnimationCrash + ". Make it the active document (sw_session activate) or click its Model tab in SOLIDWORKS, then try again.";
+                note = "\nThe " + studies + " of " + title + " " + (on.Count == 1 ? "was" : "were") + " showing, so the Model tab was brought forward before the close" +
+                    (answered > 0 ? ", and SOLIDWORKS' prompt \"" + AnimationPromptTitle + "\" was answered No" + (answered > 1 ? " (" + answered + " times)" : "") + ", which leaves the animation as it is" +
+                        (after >= 0 ? " (it opened " + after + " ms after the tab change)" : "") : "") +
+                    ". Closing with a motion study showing can crash SOLIDWORKS 2027 SP0.";
+                return null;
+            }
+            finally { if (cip) { try { app.CommandInProgress = true; } catch { } } }
+        }
+        const string AnimationOpenRefusal = "SOLIDWORKS is asking \"" + AnimationPromptTitle + "\" (the start keys of a motion study no longer match its model), and no document is closed while that prompt is open: " +
+            AnimationCrash + ". Answer it first with sw_dialog (No leaves the animation as it is), then try again.";
+        static ToolResult WithNote(ToolResult r, string note)
+        {
+            if (r == null || string.IsNullOrEmpty(note)) return r;
+            foreach (object o in r.Content) { Dictionary<string, object> c = o as Dictionary<string, object>; if (c != null && (string)c["type"] == "text") { c["text"] = (string)c["text"] + note; return r; } }
+            return r.Text(note.Trim());
+        }
+
         // Another open document titled like doc (a different file, or a never-saved one), as its path; null when there is none.
         // SOLIDWORKS cannot open a file while another document has its title, so a close-and-reopen would leave doc closed.
         internal static string OtherWithTitle(ISldWorks app, IModelDoc2 doc)
@@ -541,7 +681,7 @@ namespace SwMcp
                 return new ToolResult().Text(lines.Count == 0 ? "No never-saved scratch part made by this server is open. Nothing was closed."
                     : "Never-saved scratch parts this server made in this SOLIDWORKS session (" + lines.Count + "):\n" + string.Join("\n", lines.ToArray()) +
                       "\nNothing was closed: close_scratch closes only the parts named in names, when the user asked to close them (discard true for one with changes).");
-            List<string> closed = new List<string>(), refused = new List<string>(); bool discard = A.B(a, "discard", false);
+            List<string> closed = new List<string>(), refused = new List<string>(); bool discard = A.B(a, "discard", false); string motionNotes = "";
             HashSet<int> gone = new HashSet<int>(); HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (string n0 in names)
             {
@@ -553,11 +693,14 @@ namespace SwMcp
                 int k = hit[0]; string t = titles[k];
                 if (!isScratch[k]) { refused.Add(t + ": not a never-saved scratch part this server made (" + (made[k] ? "it has a file" : "the user's document") + ")"); continue; }
                 if (dirty[k] && !discard) { refused.Add(t + ": has changes; pass discard true when the user asked to throw them away"); continue; }
+                string mn; string mw = MotionCloseGuard(app, docs[k], out mn);
+                if (mw != null) { refused.Add(t + ": " + mw); continue; }
+                motionNotes += mn;
                 app.CloseDoc(t); gone.Add(k); closed.Add(t);
             }
             IModelDoc2 act = app.ActiveDoc as IModelDoc2;
             string text = (closed.Count > 0 ? "Closed " + string.Join(", ", closed.ToArray()) + " without saving." : "Nothing was closed.") +
-                (refused.Count > 0 ? "\nNot closed: " + string.Join("; ", refused.ToArray()) + "." : "") + " Active document now: " + (act == null ? "none" : act.GetTitle()) + ".";
+                (refused.Count > 0 ? "\nNot closed: " + string.Join("; ", refused.ToArray()) + "." : "") + " Active document now: " + (act == null ? "none" : act.GetTitle()) + "." + motionNotes;
             ToolResult r = new ToolResult().Text(text); r.IsError = refused.Count > 0; return r;
         }
         static string StripExt(string t)
@@ -1293,6 +1436,11 @@ namespace SwMcp
                         int same = 0; foreach (IModelDoc2 d in OpenDocs(app)) if (string.Equals(d.GetTitle(), title, StringComparison.OrdinalIgnoreCase)) same++;
                         string dpath = doc.GetPathName();
                         if (same > 1 && dpath == "") return ToolResult.Error(same + " open documents share the title '" + title + "' and this one has no file, so it cannot be closed by path. Nothing was closed; close it in SOLIDWORKS by hand.");
+                        // No document is closed with a motion study showing (MotionCloseGuard). With SWMCP_MOTION_CHECK_ONLY=1 in the
+                        // server's environment the guard runs and nothing is closed: tests/t38 proves the guard that way before a real close.
+                        string mnote; string mwhy = MotionCloseGuard(app, doc, out mnote);
+                        if (mwhy != null) return ToolResult.Error(mwhy + " Nothing was closed.");
+                        if (System.Environment.GetEnvironmentVariable("SWMCP_MOTION_CHECK_ONLY") == "1") return new ToolResult().Text("Motion check only, " + title + " was not closed: " + (mnote == "" ? "no motion study was showing." : mnote.Trim()));
                         if (same > 1)
                         {
                             // ISldWorks.CloseDoc takes a full path and closes that file only, with another document of the same title open
@@ -1309,10 +1457,10 @@ namespace SwMcp
                             if (still) return ToolResult.Error(dpath + " is still loaded: an open assembly or drawing that uses it keeps it loaded (its window may have closed), or SOLIDWORKS kept it open. Close those first, or close it in SOLIDWORKS by hand.");
                             IModelDoc2 act2 = app.ActiveDoc as IModelDoc2;
                             return new ToolResult().Text("Closed " + title + " (" + dpath + ", by its path: " + same + " open documents had that title" +
-                                (left != same - 1 ? "; " + (same - left) + " of them closed, not 1" : "; the other" + (same > 2 ? "s stay" : " stays") + " open") + "). Active document now: " + (act2 == null ? "none" : act2.GetTitle()) + ".");
+                                (left != same - 1 ? "; " + (same - left) + " of them closed, not 1" : "; the other" + (same > 2 ? "s stay" : " stays") + " open") + "). Active document now: " + (act2 == null ? "none" : act2.GetTitle()) + "." + mnote);
                         }
                         app.CloseDoc(title); IModelDoc2 act = app.ActiveDoc as IModelDoc2;
-                        return new ToolResult().Text("Closed " + title + ". Active document now: " + (act == null ? "none" : act.GetTitle()) + ".");
+                        return new ToolResult().Text("Closed " + title + ". Active document now: " + (act == null ? "none" : act.GetTitle()) + "." + mnote);
                     }
                 case "close_scratch":
                     return CloseScratch(app, a);
@@ -1402,7 +1550,16 @@ namespace SwMcp
                         return new ToolResult().Text("Forced rebuild returned " + ok + ".\n" + Measure.Delta(b, s));
                     }
                 case "deliver":
-                    return Deliver(app, a);
+                    {
+                        // The work copy is closed at the end (unless reopen is false): no document is closed with a motion study showing.
+                        string dnote = "";
+                        if (A.B(a, "reopen", true))
+                        {
+                            string dferr; IModelDoc2 dd = Find(app, A.S(a, "name", ""), out dferr);
+                            if (dd != null) { string dwhy = MotionCloseGuard(app, dd, out dnote); if (dwhy != null) return ToolResult.Error(dwhy + " Nothing was copied."); }
+                        }
+                        return WithNote(Deliver(app, a), dnote);
+                    }
                 case "load_host":
                 case "unload_host":
                     return HostAction(app, action, a);

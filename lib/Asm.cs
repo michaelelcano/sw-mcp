@@ -737,6 +737,9 @@ namespace SwLib
 
         // ------------------------------------------------------------------ mates
 
+        // A face of a part, named there or found by shape: its normal or axis direction is the solid's, not a datum the part chose.
+        static bool FaceEnd(AsmEnd e) { return e != null && (e.End == "shape" || e.End == "face"); }
+
         static int Aligned(bool flip)
         {
             return (int)(flip ? SolidWorks.Interop.swconst.swMateAlign_e.swMateAlignANTI_ALIGNED : SolidWorks.Interop.swconst.swMateAlign_e.swMateAlignALIGNED);
@@ -832,7 +835,12 @@ namespace SwLib
                 IComponent2 c = AsmRead.FindComp(doc, n); if (c == null) continue;
                 bool fx = false; try { fx = c.IsFixed(); } catch { } if (fx) continue;
                 int st = AsmRead.Status(c);
-                if (st == 3) { said.Add(n + " is fully placed"); continue; }
+                if (st == 3)
+                {
+                    if (mates == null) mates = AsmRead.Mates(doc);
+                    string mw = AsmRead.MovesWithin(doc, c, mates);
+                    said.Add(mw == "" ? n + " is fully placed" : n + " reads fully placed in SOLIDWORKS, but " + mw); continue;
+                }
                 if (st == 2)
                 {
                     if (mates == null) mates = AsmRead.Mates(doc);
@@ -945,23 +953,29 @@ namespace SwLib
         {
             const string call = "Asm.Coincident"; IModelDoc2 doc = AsmWrite(call); CheckName(doc, name, "mate");
             AsmEnd ea = End(doc, a, "first", call), eb = End(doc, b, "second", call); int al = Aligned(flip);
-            return Make(doc, call, "coincident", name, ea, eb, (int)SolidWorks.Interop.swconst.swMateType_e.swMateCOINCIDENT, md =>
+            IFeature made = Make(doc, call, "coincident", name, ea, eb, (int)SolidWorks.Interop.swconst.swMateType_e.swMateCOINCIDENT, md =>
             {
                 ICoincidentMateFeatureData d = (ICoincidentMateFeatureData)md;   // the base IMateFeatureData has no entities (P71)
                 d.EntitiesToMate = Wrap(ea.Entity, eb.Entity); d.MateAlignment = al;
             }, null, 0, false);
+            // two solid faces with flip false end up flush (side by side, looking the same way); a seat, face on face, is flip: true
+            if (!flip && FaceEnd(ea) && FaceEnd(eb) && ea.Shape == "a planar face" && eb.Shape == "a planar face")
+                Ctx.Print("  Both faces look the same way (flush). For one part seated on the other, face on face, pass flip: true.");
+            return made;
         }
 
-        // Two axes or cylindrical faces on one line. Y2: when an end is a face found by shape (comp.Cyl(dia)), which way its axis
-        // runs is SOLIDWORKS' own choice, so the mate takes the alignment nearer to how the component sits now (swMateAlignCLOSEST):
-        // the part keeps pointing the way it points. flip: true asks for the anti-aligned mate as before.
+        // Two axes or cylindrical faces on one line. Y2: when an end is a face (named in its part, or found by shape with
+        // comp.Cyl(dia)), which way its axis runs is SOLIDWORKS' own choice, so the mate takes the alignment nearer to how the
+        // component sits now (swMateAlignCLOSEST): the part keeps pointing the way it points. Until 2026-12-15 only a face found by
+        // shape did; with named faces the aligned mate turned the part end for end in 9 of 11 mates of a 20-part test assembly.
+        // Two datum axes are aligned as their parts define them. flip: true asks for the anti-aligned mate as before.
         // lockRotation: true also holds the turn about the shared axis (IConcentricMateFeatureData.LockRotation, PROBES P99): a pin
         // that must not spin, a knob whose flat must stay put, in one mate instead of a second plane mate.
         public static IFeature Concentric(string name, object a, object b, bool flip = false, bool lockRotation = false)
         {
             const string call = "Asm.Concentric"; IModelDoc2 doc = AsmWrite(call); CheckName(doc, name, "mate");
             AsmEnd ea = End(doc, a, "first", call), eb = End(doc, b, "second", call);
-            int al = !flip && (ea.End == "shape" || eb.End == "shape") ? (int)SolidWorks.Interop.swconst.swMateAlign_e.swMateAlignCLOSEST : Aligned(flip);
+            int al = !flip && (FaceEnd(ea) || FaceEnd(eb)) ? (int)SolidWorks.Interop.swconst.swMateAlign_e.swMateAlignCLOSEST : Aligned(flip);
             return Make(doc, call, lockRotation ? "locked concentric" : "concentric", name, ea, eb, (int)SolidWorks.Interop.swconst.swMateType_e.swMateCONCENTRIC, md =>
             {
                 IConcentricMateFeatureData d = (IConcentricMateFeatureData)md;
@@ -984,18 +998,21 @@ namespace SwLib
         }
 
         // Two parallel planes mm apart (flip: true, measured to the other side). param binds D1@<name> to a global variable, which must
-        // exist and equal mm (Par.Bind).
-        public static IFeature Distance(string name, object a, object b, double mm, string param = null, bool flip = false)
+        // exist and equal mm (Par.Bind). opposed: true for two faces that look at each other across the gap (anti-aligned), which
+        // the mate could not make before 2026-12-15; false keeps them looking the same way, as two datum planes do.
+        public static IFeature Distance(string name, object a, object b, double mm, string param = null, bool flip = false, bool opposed = false)
         {
             const string call = "Asm.Distance"; IModelDoc2 doc = AsmWrite(call); CheckName(doc, name, "mate");
             if (!(mm > 0)) Ctx.Fail(call + " '" + name + "': a distance mate takes a distance above 0 mm, not " + Ctx.N(mm) + (mm == 0 ? "; 0 is a coincident mate (Asm.Coincident)" : "; flip: true puts it on the other side"));
             CheckParam(call, name, param, mm, false);
-            AsmEnd ea = End(doc, a, "first", call), eb = End(doc, b, "second", call); int al = Aligned(false);
-            return Make(doc, call, "distance", name, ea, eb, (int)SolidWorks.Interop.swconst.swMateType_e.swMateDISTANCE, md =>
+            AsmEnd ea = End(doc, a, "first", call), eb = End(doc, b, "second", call); int al = Aligned(opposed);
+            IFeature made = Make(doc, call, "distance", name, ea, eb, (int)SolidWorks.Interop.swconst.swMateType_e.swMateDISTANCE, md =>
             {
                 IDistanceMateFeatureData d = (IDistanceMateFeatureData)md;
                 d.EntitiesToMate = Wrap(ea.Entity, eb.Entity); d.MateAlignment = al; d.Distance = mm / 1000.0; d.FlipDimension = flip;
             }, param, mm, false);
+            if (opposed) Ctx.Print("  The two ends look at each other across the gap (opposed).");
+            return made;
         }
 
         // Two planes at deg degrees (IAngleMateFeatureData.Angle in radians, FlipDimension; D1@<name> as its dimension: probe P78).
@@ -1107,11 +1124,12 @@ namespace SwLib
 
         // A distance mate that allows a range (PROBES P99: IsAdvancedMate with MinimumDistance and MaximumDistance; SOLIDWORKS names it
         // LimitDistance and keeps the range in the mate, D1 being the distance it starts at). A drawer, a slide: min <= mm <= max.
-        public static IFeature DistanceLimit(string name, object a, object b, double mm, double min, double max, bool flip = false)
+        // opposed: as Asm.Distance (two faces that look at each other across the gap).
+        public static IFeature DistanceLimit(string name, object a, object b, double mm, double min, double max, bool flip = false, bool opposed = false)
         {
             const string call = "Asm.DistanceLimit"; IModelDoc2 doc = AsmWrite(call); CheckName(doc, name, "mate");
             if (!(min >= 0) || !(max > min) || mm < min || mm > max) Ctx.Fail(call + " '" + name + "': give 0 <= min < max and min <= mm <= max (mm " + Ctx.N(mm) + ", min " + Ctx.N(min) + ", max " + Ctx.N(max) + ")");
-            AsmEnd ea = End(doc, a, "first", call), eb = End(doc, b, "second", call); int al = Aligned(false);
+            AsmEnd ea = End(doc, a, "first", call), eb = End(doc, b, "second", call); int al = Aligned(opposed);
             return Make(doc, call, "distance limit", name, ea, eb, (int)SolidWorks.Interop.swconst.swMateType_e.swMateDISTANCE, md =>
             {
                 IDistanceMateFeatureData d = (IDistanceMateFeatureData)md;
@@ -1231,13 +1249,21 @@ namespace SwLib
                 }
                 Ctx.Fail("assembly " + AsmRead.DocName(doc) + " is not finished (Asm.Close), " + Plural(errs.Count, "error") + ": " + string.Join(" | ", errs.Select(l => l.Substring(6)).ToArray()));
             }
-            List<string> free = new List<string>();
+            List<string> free = new List<string>(), ranged = new List<string>(); List<AsmMateInfo> closeMates = null;
             foreach (IComponent2 c in AsmRead.Comps(doc))
             {
                 bool fx = false, sup = false; try { fx = c.IsFixed(); sup = c.IsSuppressed(); } catch { }
-                if (!fx && !sup && AsmRead.Status(c) == 2) free.Add(c.Name2);
+                if (fx || sup) continue;
+                int cst = AsmRead.Status(c);
+                if (cst == 2) free.Add(c.Name2);
+                else if (cst == 3)
+                {
+                    if (closeMates == null) closeMates = AsmRead.Mates(doc);
+                    if (AsmRead.MovesWithin(doc, c, closeMates) != "") ranged.Add(c.Name2);
+                }
             }
-            Ctx.Print(who + "; every component is fully placed" + (free.Count > 0 ? " except " + string.Join(", ", free.ToArray()) + " (free accepted: " + (allowFree != null ? allowFree.Trim() : "waived before") + ")" : "") + ", no mate is in error.");
+            Ctx.Print(who + "; every component is fully placed" + (free.Count > 0 ? " except " + string.Join(", ", free.ToArray()) + " (free accepted: " + (allowFree != null ? allowFree.Trim() : "waived before") + ")" : "") + ", no mate is in error." +
+                (ranged.Count > 0 ? " " + string.Join(", ", ranged.ToArray()) + (ranged.Count == 1 ? " moves" : " move") + " within a limit mate's range (SOLIDWORKS reads that as fully placed)." : ""));
             foreach (string n in notes) Ctx.Print(n);
         }
 
