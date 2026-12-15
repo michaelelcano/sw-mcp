@@ -52,7 +52,7 @@ h.Close();
 Ft.Cut("Hole", "Hole profile", Ft.ThroughAll());
 """
 
-# What the user would do in SOLIDWORKS, as raw API through the host (no library: the library is Claude's). Each step prints what it
+# What the user would do in SOLIDWORKS, as raw API through the host (no library: the library is the assistant's). Each step prints what it
 # did, so the record shows B's view; a step that cannot find its target fails the script (then A has nothing to report and T2 fails
 # there, visibly).
 AS_USER = r"""
@@ -129,7 +129,7 @@ bool t2rb2 = doc.EditRebuild3();
 print("T2 USER: new sketch " + (t2new == null ? "?" : t2new.Name + " [" + t2new.GetTypeName2() + "]") + ", rebuild " + t2rb2);
 """
 
-# Claude puts the relation back: the top line of the base leg is the one line with both ends at y = 4.
+# The assistant puts the relation back: the top line of the base leg is the one line with both ends at y = 4.
 FIX = r"""
 SkSketch s = Sk.Edit("L profile");
 SkLine topLine = s.Entities.OfType<SkLine>().First(x => Math.Abs(x.Start.Y - 4) < 0.01 && Math.Abs(x.End.Y - 4) < 0.01);
@@ -220,7 +220,7 @@ STEPS = [
     ("sw_exec", {"code": FIX}),
     ("expect_error", False),
     ("expect", "Sketch 'L profile' (edited): fully defined"),
-    ("expect_not", "CHANGED IN SOLIDWORKS SINCE"),  # Claude's own edit is not the user's
+    ("expect_not", "CHANGED IN SOLIDWORKS SINCE"),  # the assistant's own edit is not the user's
     ("sw_changes", {"action": "show", "name": "before-fix"}),
     ("expect_error", False),
     ("expect_re", r"sketch 'L profile' edited: added horizontal L\d+\.\d+; is now FULLY DEFINED \(was UNDER DEFINED\)"),

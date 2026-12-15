@@ -57,10 +57,10 @@ namespace SwMcp
         static readonly Dictionary<string, string> lastRecorded = new Dictionary<string, string>();
         static readonly HashSet<string> noted = new HashSet<string>();   // parts the first-look note was given for, in this process
 
-        // Delivered files (Session.Delivered, review 2026-12-12) whose file on the share matched the stamp recorded for it when this job
+        // Delivered files (Session.Delivered, review 2026-12-12) whose file in the project folder matched the stamp recorded for it when this job
         // first looked at the document (the active one at the start, one made active by the call, or the part restore is about to
         // replace): a save of it in this job is this server's own, and Save records the new stamp, so a later deliver with overwrite does
-        // not take it for the user's edit. One that no longer matched keeps its old stamp: the user's edit on the share stands.
+        // not take it for the user's edit. One that no longer matched keeps its old stamp: the user's edit in the project folder stands.
         static readonly HashSet<string> deliveredInStep = new HashSet<string>();
         static void NoteDelivered(IModelDoc2 doc)
         {
@@ -160,7 +160,7 @@ namespace SwMcp
         }
 
         // ------------------------------------------------------------ keys and files
-        // Saved: the path as CreatedSet keys it (full, long, lower case, the share by its canonical root). Unsaved: #<pid>|<title>.
+        // Saved: the path as CreatedSet keys it (full, long, lower case, the project folder by its canonical root). Unsaved: #<pid>|<title>.
         public static string KeyOf(IModelDoc2 doc)
         {
             string p = ""; try { p = doc.GetPathName() ?? ""; } catch { }

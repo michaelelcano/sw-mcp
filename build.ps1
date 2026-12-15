@@ -57,7 +57,7 @@ foreach ($d in 'SolidWorks.Interop.sldworks.dll', 'SolidWorks.Interop.swconst.dl
   catch {
     if (-not (Test-Path $t)) { throw }
     $inUse = (Get-DllVersion $t).ToString(); $wanted = (Get-DllVersion $s.FullName).ToString()
-    if ($inUse -ne $wanted) { throw "$d $inUse in $Out is in use (a running sw-mcp.exe, or SOLIDWORKS with the host loaded) but SOLIDWORKS now has $wanted. Close the Claude sessions using sw-mcp and exit SOLIDWORKS, then build again." }
+    if ($inUse -ne $wanted) { throw "$d $inUse in $Out is in use (a running sw-mcp.exe, or SOLIDWORKS with the host loaded) but SOLIDWORKS now has $wanted. Close the MCP clients using sw-mcp and exit SOLIDWORKS, then build again." }
     Write-Warning "$d differs from the SOLIDWORKS copy but is in use; kept the old one, the same version $inUse ($($_.Exception.Message))"
   }
 }
@@ -69,7 +69,7 @@ foreach ($f in 'sw-mcp.new.exe', 'sw-mcp.new.pdb', 'SwMcpHost.new.dll', 'SwMcpHo
 }
 $shared = @(Get-ChildItem (Join-Path $PSScriptRoot 'shared') -Filter *.cs)
 
-# A running sw-mcp.exe (the MCP server of an open Claude session) cannot be overwritten or deleted, but Windows lets a running
+# A running sw-mcp.exe (the MCP server of an open MCP client) cannot be overwritten or deleted, but Windows lets a running
 # executable be renamed. So a locked target is renamed to <name>.old<n> and the new file put in its place; the running server keeps
 # its old copy until it restarts. Leftover .old files are deleted here once nothing holds them.
 function Move-IntoPlace([string]$src, [string]$dst) {

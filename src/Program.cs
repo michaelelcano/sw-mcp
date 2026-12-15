@@ -82,7 +82,7 @@ namespace SwMcp
             string hostLine;
             try { hostLine = HostConfig.Line(); }
             catch (Exception e) { string why = (e.InnerException ?? e).Message; Console.Error.WriteLine("sw-mcp did not start: " + why); Log("did not start: " + why); return 2; }
-            // sw-mcp.exe config: the host, share and work folder this server uses, and where they came from (no SOLIDWORKS call).
+            // sw-mcp.exe config: the host, project folder and work folder this server uses, and where they came from (no SOLIDWORKS call).
             if (args.Length >= 1 && args[0] == "config") { Console.WriteLine(hostLine); return 0; }
             List<Tool> tools = Tools.All();
             if (args.Length >= 2 && args[0] == "call") { int rc = Cli(tools, args); Sw.Shutdown(5000); return rc; }
@@ -245,10 +245,10 @@ namespace SwMcp
         }
     }
 
-    // DESIGN 4.11: a sketch the user has open for editing in SOLIDWORKS, or a PropertyManager page he has open, is his. CallTool asks
+    // DESIGN 4.11: a sketch the user has open for editing in SOLIDWORKS, or a PropertyManager page the user has open, is the user's. CallTool asks
     // here before every tool runs (MCP and the CLI alike). While either is open, every tool except those in Allowed refuses, and the
     // refusal comes before anything touches the model: no script is compiled, CommandInProgress and the preferences are left alone
-    // (no Sw.GuardEnter), and nothing opens, closes or rebuilds a sketch. Why: with his sketch active, InsertSketch (Sk.Begin) would
+    // (no Sw.GuardEnter), and nothing opens, closes or rebuilds a sketch. Why: with the user's sketch active, InsertSketch (Sk.Begin) would
     // close it, sketch creators would draw into it, a feature creator would take it for its profile and EditRebuild3 would rebuild
     // it; with a PropertyManager page open, edits such as SetSuppression2 are refused and selections go to the page.
     // The check reads a few properties out of process, in one job on the COM thread: ActiveDoc, GetDocuments, each visible document's

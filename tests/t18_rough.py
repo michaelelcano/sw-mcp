@@ -7,7 +7,7 @@
 #        top edge with the Pick.EdgeAt call that selects it (run here: it must select the 0..4 mm top edge at y 40);
 #   A9   one script reads it (Rough.Read), heals a copy (gap closed at its midpoint, the merged end snapped 0.8 mm onto the top edge;
 #        every move listed), traces it into 'Rib profile' (Trace), defines it with 4 relations and 9 dimensions bound to parameters,
-#        builds 'Rib' and keeps his sketch as 'Rough rib' (Rough.Keep): hidden, in folder 'Rough sketches', swmcp_rough recorded
+#        builds 'Rib' and keeps the user's sketch as 'Rough rib' (Rough.Keep): hidden, in folder 'Rough sketches', swmcp_rough recorded
 #        with the fingerprint D8 printed before the script;
 #   D7   sw_render sketch ["Rough rib", "Rib profile"] shows both (the rough one hidden) and leaves the document unchanged;
 #   R24  sw_check health is clean with one INFO, the R24 line, saying the rough sketch is unchanged since it was kept; a Ft creator
@@ -15,7 +15,7 @@
 #   C11  Ft.RollTo("End chamfer", work) builds a stop block above the chamfer and rolls back to the end; Ft.MoveAfter moves it below
 #        'Rib'; a script that leaves the bar up (Ft.RollTo alone) gets "ROLLED TO THE END" from sw_exec and nothing stays rolled back;
 #        Ft.Folder files the stop block, and filing it again says it is already there;
-#   K1   restoring the checkpoint taken before the adopt script brings back the rough-only state (his sketch under its own name, the
+#   K1   restoring the checkpoint taken before the adopt script brings back the rough-only state (the user's sketch under its own name, the
 #        same fingerprint, no rib, no stop block, the bracket's volume). sw_session checkpoint is called by name here: the automatic
 #        checkpoint of sw_exec is T5's. The fixture draws exactly (AddToDB on) rather than in UI mode, so the gap, the tilt and the
 #        distances are the ones planted; P33 (2026-12-11): UI mode keeps them too and only adds Vertical on the two vertical
@@ -143,7 +143,7 @@ print("EDGE x " + Ctx.N(Math.Min(ea[0], eb[0]) * 1000) + " to " + Ctx.N(Math.Max
 """
 
 # The adoption, as a session would write it after stating its reading: a rib, its top on the upright's top face, 2 in from the
-# upright's outer face and from the base's underside, its curve and neck where he drew them. {rough} is his sketch's name.
+# upright's outer face and from the base's underside, its curve and neck where the user drew them. {rough} is the user's sketch's name.
 ADOPT = r"""
 Par.Set("rib_inset", 2, note: "rib edge in from the upright's outer face and from the base's underside");
 Par.Set("rib_len", 40, note: "rib foot length along X");
@@ -240,7 +240,7 @@ def health_checks(fp_var):
 
 
 def read_checks():
-    """sw_inspect sketch detail adopt on his sketch as drawn (t18 and T5); captures nothing."""
+    """sw_inspect sketch detail adopt on the user's sketch as drawn (t18 and T5); captures nothing."""
     return [
         ("expect_error", False),
         ("expect", "adopt (D8, read only: nothing below is applied to the sketch); fingerprint "),
@@ -258,7 +258,7 @@ STEPS = [
     # leftovers from an earlier run that stopped part way, if any (not checked: usually none is open)
     ("sw_session", {"action": "close", "name": PART, "discard": True}),
 
-    # ---------------------------------------------------------------- the bracket, then his sketch on it
+    # ---------------------------------------------------------------- the bracket, then the user's sketch on it
     ("sw_session", {"action": "new", "kind": "part"}),
     ("sw_session", {"action": "save_as", "path": PART, "overwrite": True}),
     ("expect_error", False),
@@ -296,7 +296,7 @@ STEPS = [
     ("sw_inspect", {"sections": ["summary"]}),
     ("expect", "volume %s mm3" % N(V1)),
 
-    # ---------------------------------------------------------------- D7: his sketch and the clean one together, document unchanged
+    # ---------------------------------------------------------------- D7: the user's sketch and the clean one together, document unchanged
     ("sw_session", {"action": "save"}),
     ("sw_render", {"sketch": ["Rough rib", "Rib profile"]}),
     ("expect_error", False),
@@ -311,7 +311,7 @@ STEPS = [
     ("expect_error", True),
     ("expect", "'Rough rib' is a rough sketch kept as drawn (R24: purpose rib; kept "),
     ("expect", "no feature is built from it"),
-    # his sketch as drawn: the same fingerprint, the gap and the tilt still there, now hidden in its folder
+    # the user's sketch as drawn: the same fingerprint, the gap and the tilt still there, now hidden in its folder
     ("sw_inspect", {"sections": ["sketch"], "feature": "Rough rib", "detail": "adopt"}),
 ] + read_checks() + [
     ("expect", "fingerprint {t18_fp}."),

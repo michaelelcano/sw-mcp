@@ -201,7 +201,7 @@ static string __Vol(double v) { if (Math.Abs(v) >= 1) return SwLib.Ctx.N(v); dou
                     int dt = 0; try { dt = d.GetType(); } catch { }
                     if (dt != 1) continue;   // a drawing or assembly may share the part's name (bracket.SLDDRW beside bracket.SLDPRT)
                     string dp = ""; try { dp = d.GetPathName(); } catch { }
-                    if (dp != "" && string.Equals(HostConfig.Canonical(dp), HostConfig.Canonical(path), StringComparison.OrdinalIgnoreCase)) { isOpen = true; path = dp; continue; }
+                    if (dp != "" && string.Equals(dp, path, StringComparison.OrdinalIgnoreCase)) { isOpen = true; path = dp; continue; }
                     string dn = dp != "" ? Path.GetFileName(dp) : d.GetTitle();
                     if (string.Equals(Path.GetFileNameWithoutExtension(dn), Path.GetFileNameWithoutExtension(fileName), StringComparison.OrdinalIgnoreCase))
                         return ToolResult.Error("Another open document is named " + d.GetTitle() + (dp != "" ? " (" + dp + ")" : "") + ", and SOLIDWORKS cannot open two documents with the same file name, so " + path +
@@ -494,7 +494,7 @@ static string __Vol(double v) { if (Math.Abs(v) >= 1) return SwLib.Ctx.N(v); dou
                 if (double.IsNaN(d) || d < 0)
                 {
                     // Two components that touch or overlap give Distance -1 with IsIntersect true (T9, 2026-12-14: the six face-to-face
-                    // pairs of the food camera module): that is 0 mm, which interference tells apart from an overlap.
+                    // pairs of a camera module assembly): that is 0 mm, which interference tells apart from an overlap.
                     bool hit = false; try { hit = ms.IsIntersect; } catch (Exception e) { if (Sw.LooksDead(e) || Sw.ServerFault(e)) throw; }
                     if (!hit) return "IMeasure gave no distance";
                     mm = 0; return null;

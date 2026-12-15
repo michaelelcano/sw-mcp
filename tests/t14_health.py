@@ -282,7 +282,7 @@ STEPS = [
     ("expect_not", "CommandInProgress was found ON"),
 ]
 
-# 9. Dimensions to reference planes (issue 13 of the food camera report; PROBES P76): a sketch drawn with the plain API, its circle's
+# 9. Dimensions to reference planes (issue 13 of a camera module review; PROBES P76): a sketch drawn with the plain API, its circle's
 #    centre dimensioned to the Right Plane, the Top Plane, the origin and a model edge. The two redundant ones (origin, edge) come
 #    out driven. Health calls the planes planes, keeps the edge a model edge, and counts no driven dimension as over-defining.
 PLANE_BOX = r"""

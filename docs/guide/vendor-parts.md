@@ -7,7 +7,7 @@ server reads and inserts them. It never downloads one, never writes one, and nev
 1. The vendor library folder. A host setting: vendor_root in sw-mcp.json beside sw-mcp.exe, or the environment variable
    SWMCP_VENDOR_ROOT (the variable wins); with neither, vendor-library in the work folder. sw_status shows it at the end of the
    host line:
-       host <name>, share <share root>, work <work folder> (from ...), vendor parts <vendor folder>
+       host <name>, projects <project folder>, work <work folder> (from ...), vendor parts <vendor folder>
    A file is found by its part number at the start of its name, in the folder itself (not below it), in this order:
        <PN>_<anything>.SLDPRT     the vendor's own naming: the part number, then a description
        <PN>.SLDPRT
@@ -76,7 +76,7 @@ server reads and inserts them. It never downloads one, never writes one, and nev
 6. What is never done with a vendor file.
    - It is never written: nothing renames its faces, sets its material or saves it. A script that changes the part is refused as
      for any document this server did not make. Colour and material for a picture go on the component in the assembly.
-   - It is never copied to anyone: sw_session deliver puts no vendor file on the share. It refuses an assembly that holds
+   - It is never copied to anyone: sw_session deliver puts no vendor file in the project folder. It refuses an assembly that holds
      vendor parts, naming them, and its message says what it offers instead. Whoever opens an assembly gets a vendor part from
      the vendor, by its part number.
    - It is never committed to a repository or attached to a message. Its part number, vendor and description are enough to find

@@ -23,13 +23,14 @@ A steps file defines STEPS, a list of tuples run in order:
   ("instructions", None)          the current server's initialize instructions become the previous result (for expect)
   ("tools", None)                 every tool's "name: description" from tools/list, blank-line separated, becomes the previous result
   ("mark", name)                  remember the time now
+  ("sleep", s)                    wait s seconds (lets SOLIDWORKS repaint between stages of a recorded demo)
   ("target_within", (name, s))    report whether at most s seconds passed since the mark: a target, printed and not counted
   ("note", "text")                print text (what a probe wants the reader to look at)
   ("run", {"argv": [...], "env": {VAR: value or None}, "timeout_s": 60})
                                   run a program with no stdin (sw-mcp.exe config, t23): its stdout and stderr become the previous
                                   result and a non-zero exit code counts as isError; env adds variables to drive.py's own, None removes one
-  ("ask", "text")                 print text for the user and wait for his answer at the keyboard; the answer is printed. "stop" (or
-                                  n, no, q) ends the run. Stops at once when stdin is not a terminal: such probes need him at the VM.
+  ("ask", "text")                 print text for the user and wait for the user's answer at the keyboard; the answer is printed. "stop" (or
+                                  n, no, q) ends the run. Stops at once when stdin is not a terminal: such probes need the user at the SOLIDWORKS machine.
   ("log", n)                      print the last n lines of the servers' log (%LOCALAPPDATA%\\sw-mcp\\server.log)
 Two guards stop a run, exit code 3 (2026-12-12: a regression on a test build ran 15 files without the host, SOLIDWORKS reached its
 commit limit, showed five low-memory warnings and froze, and was lost):
@@ -263,7 +264,7 @@ def main():
             if name == "ask":
                 print("\n>>> USER: " + fill(arg))
                 if not sys.stdin.isatty():
-                    print("STOPPED: this step needs the user at the VM, and stdin is not a terminal.")
+                    print("STOPPED: this step needs the user at the SOLIDWORKS machine, and stdin is not a terminal.")
                     fails += 1
                     break
                 try:
@@ -302,6 +303,9 @@ def main():
                 last_body, last_images, last_err = last_text, 0, rc != 0
                 print("\n=== %d run %s  (%.1f s, exit %d)%s" % (k, " ".join(a["argv"]), time.time() - t0, rc, "  isError" if last_err else ""))
                 print(last_text.rstrip())
+                continue
+            if name == "sleep":
+                time.sleep(float(arg))
                 continue
             if name == "mark":
                 marks[arg] = time.time()

@@ -93,10 +93,9 @@ modeling-rules (R7, R23) lists which sizes deserve a parameter, and sw_guide out
      another part does not have it, and one that uses a variable neither shared in the same call nor already in the file.
      Sharing a name the file already has replaces that line, and the other lines stay.
    - Share writes only a new file or one this server wrote before (it is in %LOCALAPPDATA%\sw-mcp\created.txt), and never at the
-     root of a drive or network share: an existing file it has no record of writing is the user's, and is refused. A file it makes
-     is recorded there. sw_parameters share, which knows the work folder and the engineering share, puts the file in a project
-     folder on the share or in the work folder (only the work folder when no share is configured), and also rewrites an existing
-     file in the work folder.
+     root of a drive or of the project folder: an existing file it has no record of writing is the user's, and is refused. A file it makes
+     is recorded there. sw_parameters share, which knows the work folder and the project folder, puts the file in a project's folder
+     inside the project folder or in the work folder, and also rewrites an existing file in the work folder.
    - Linking appends the file's equations to the part's own and writes nothing into the file, and a change made in the part to a
      linked variable does not take (PROBES P75b). So the file is the one place a shared value changes: Par.Set and sw_parameters
      set refuse a linked variable, and the owner changes it and shares it again. A linked part picks the change up at its next

@@ -14,15 +14,15 @@ can be changed in place after the first build.
 
 | Tool | What it does |
 |---|---|
-| `sw_status` | Reports whether SOLIDWORKS is running, its version, open documents, a measured summary of the active document, open dialogs, whether the in-process host is loaded, and the host, share and work folder in use. It shows the result of a call that outlived its time limit, and `wait_s` waits up to 600 s for such a call to end. |
+| `sw_status` | Reports whether SOLIDWORKS is running, its version, open documents, a measured summary of the active document, open dialogs, whether the in-process host is loaded, and the host, project folder and work folder in use. It shows the result of a call that outlived its time limit, and `wait_s` waits up to 600 s for such a call to end. |
 | `sw_inspect` | Reads sections of the active document (summary, features, dimensions, bodies, faces, outline, sketches, sketch, equations, parameters, properties, configurations, selection, components, drawing and bends). |
 | `sw_exec` | Compiles and runs a C# script against the SOLIDWORKS API with the modeling library compiled in, then reports the measured change and, after a script that ran to the end on a part, one picture of the whole part (`render` "changed" zooms to the change). A failed script is rolled back, and the result says how to avoid a rerun (split the build, `keep_on_error`, the checkpoint). `save` true saves a part this server created and saved once, after a script that ran cleanly. A script that outlives `timeout_s` (at most 600 s) goes on inside SOLIDWORKS, and `sw_status` shows its result. |
 | `sw_set_dimensions` | Changes dimensions or global variables, rebuilds, and puts the old values back if the rebuild produces new errors. |
 | `sw_parameters` | Lists, sets, adds, renames, deletes, binds and unbinds named parameters (SOLIDWORKS global variables). `share`, `link`, `refresh` and `unlink` share them between parts through one equation file per project. |
-| `sw_render` | Renders images of the active document in standard views, zoomed to a feature or a box, or as named sketches with their dimensions. The views follow the part's up axis (the `Print` coordinate system, or `up` "y" or "z"), and each view is named with the model directions up and right in the picture. `section` cuts the views on a plane at an offset for the pictures only. Every render is also written as PNG files, by default in `<work_dir>\renders`. `save_to` takes a .png file or a folder in the work folder or on the engineering share (when one is configured), and the result prints the client machine's path of a file on the share when `share_on_mac` gives it. |
+| `sw_render` | Renders images of the active document in standard views, zoomed to a feature or a box, or as named sketches with their dimensions. The views follow the part's up axis (the `Print` coordinate system, or `up` "y" or "z"), and each view is named with the model directions up and right in the picture. `section` cuts the views on a plane at an offset for the pictures only. Every render is also written as PNG files, by default in `<work_dir>\renders`. `save_to` takes a .png file or a folder in the work folder or the project folder. |
 | `sw_export` | Writes STEP, STL, 3MF, Parasolid, IGES, PDF, DXF, DWG, or a CSV bend list, then checks the file. |
 | `sw_check` | Runs `health` (the modeling rules), `flex` (each parameter to the ends of a range, in inches for one written in inches), `compare` (against a STEP file), `interference` (against another .SLDPRT or a STEP file placed by a transform, with INTERFERENCE and CLEARANCE lines), `clearance` and `bends` (press-brake check). With an assembly active and no path, `interference` checks every pair of its components, up to 150, and puts the assembly's own Interference Detection settings back afterwards; `clearance` measures the gap between each pair, up to 30 components. `interference` with path refuses a .SLDASM. |
-| `sw_session` | Handles open, new, activate, close, save, save as a copy, rebuild, checkpoints and restore, deliver to the engineering share (refused when none is configured), and load and unload the host. `close_scratch` lists the never-saved parts this server made and closes only the ones named. Two open documents with one title are named by full path. |
+| `sw_session` | Handles open, new, activate, close, save, save as a copy, rebuild, checkpoints and restore, deliver into the project folder, and load and unload the host. `close_scratch` lists the never-saved parts this server made and closes only the ones named. Two open documents with one title are named by full path. |
 | `sw_dialog` | Lists open SOLIDWORKS dialogs, presses a button, or returns a screenshot of the SOLIDWORKS window. |
 | `sw_api_docs` | Reads signatures and enum values from the installed API assemblies. |
 | `sw_guide` | Returns procedures by topic (`iterate`, `adopt`, `outline`, `modeling-rules`, `sheet-metal`, `sketch`, `parameters`, `features`, `pick`, `checks`, `api-quirks`, `recipes`, `assemblies`, `cabinets`, `fasteners`, `vendor-parts`), or the list of topics when none is given. It reads no model. |
@@ -72,7 +72,7 @@ script, the host closes any sketch the script left open and clears the selection
 Run `install.ps1` from the source folder in a normal PowerShell as the Windows user who runs SOLIDWORKS.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 [-InstallDir <folder>] [-HostName <name>] [-ShareRoot <drive or UNC path>] [-ShareAliases <path>[;<path>]] [-ShareOnMac <path>] [-WorkDir <folder>] [-VendorRoot <folder>] [-RegisterClaude]
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 [-InstallDir <folder>] [-HostName <name>] [-ProjectRoot <folder>] [-WorkDir <folder>] [-VendorRoot <folder>] [-RegisterClaude]
 ```
 
 The script runs these steps in order.
@@ -114,8 +114,8 @@ SOLIDWORKS exits moves it into place.
 
 ### Network access
 
-`sw-mcp.exe serve-http` serves the same tools over MCP's streamable HTTP, so Claude on another machine can use the SOLIDWORKS in
-the VM. It listens on port 8766 at `/mcp` (`--port`, `--bind` change that). Every request needs the header
+`sw-mcp.exe serve-http` serves the same tools over MCP's streamable HTTP, so an MCP client on another machine can use this
+SOLIDWORKS. It listens on port 8766 at `/mcp` (`--port`, `--bind` change that). Every request needs the header
 `Authorization: Bearer <key>`, where the key is the first line of `%LOCALAPPDATA%\sw-mcp\http.key` (or `SWMCP_HTTP_KEY`) and has
 at least 32 characters. A request with an `Origin` header (a browser page) is refused. The server keeps no session state, so a
 client survives its restart.
@@ -140,9 +140,7 @@ New-NetFirewallRule -DisplayName "sw-mcp 8766" -Direction Inbound -Protocol TCP 
 printed rule keeps the placeholder and you fill it in. Never open the port to a whole network you do not control: the key is the
 only other protection, and the traffic is plain HTTP.
 
-A client reaches the server at `http://<Windows address>:8766/mcp`. When SOLIDWORKS runs in a Parallels VM, the Mac that hosts it
-reaches the VM at the VM's own address, and other machines reach it through a port forward on that Mac
-(`prlsrvctl net set Shared --nat-tcp-add sw-mcp,8766,<VM id>,8766`), at the Mac's address. Copy the key
+A client reaches the server at `http://<Windows address>:8766/mcp`. Copy the key
 to each client into a file only its user can read (`~/.config/sw-mcp/http.key`, mode 600), then add the server to Claude Code
 there:
 
@@ -152,53 +150,42 @@ claude mcp add --transport http sw-mcp http://<Windows address>:8766/mcp --heade
 
 Claude Code stores the header in its own configuration; a new key means running the command again.
 
-One client drives SOLIDWORKS at a time. Every sw-mcp process on the VM, stdio and HTTP alike, holds the lock
+One client drives SOLIDWORKS at a time. Every sw-mcp process on the Windows machine, stdio and HTTP alike, holds the lock
 `Local\sw-mcp-driver` while a tool runs. A second client gets `BUSY` with the holder's process, client and tool, and nothing
 runs. `sw_status`, `sw_dialog`, `sw_guide` and `sw_api_docs` never wait for the lock. A call that outlives its time limit keeps
 the lock until its job in SOLIDWORKS ends.
 
-## Host settings: share and work folder
+## Host settings: project folder and work folder
 
 `sw-mcp.json` beside `sw-mcp.exe` holds the settings that differ between hosts. An environment variable overrides the file, and
-the file overrides the default.
+the file overrides the default. With no file at all, every setting has a working default.
 
 | Key | Variable | Default | Used for |
 |---|---|---|---|
 | `host` | `SWMCP_HOST` | the computer name | `sw_status` and `server.log` |
-| `share_root` | `SWMCP_SHARE_ROOT` | none | the engineering share (a drive letter or a UNC path), for `sw_session deliver`, for exports into a delivered part's project folder and for `sw_render` `save_to` outside the work folder; with none, those are refused and everything else works |
-| `share_aliases` | `SWMCP_SHARE_ALIASES` | none | other spellings of the share root, such as its UNC path (`;` between them in the variable, a JSON array in the file); ignored without `share_root` |
-| `share_on_mac` | `SWMCP_SHARE_MAC` | none | the share's path on the client machine (a Mac mount point, say), which deliver, export and render results print after a file on the share; with none they print no client path |
+| `project_root` | `SWMCP_PROJECT_ROOT` | `Documents\sw-mcp-projects`, created on first use | the project folder: where `sw_session deliver` puts finished parts and assemblies, one folder per project, and where exports beside a delivered part and `sw_render` `save_to` outside the work folder go |
 | `work_dir` | `SWMCP_WORK_DIR` | `%USERPROFILE%\sw-mcp-work` | scratch parts, checkpoints (`<work_dir>\checkpoints`), render PNG files (`<work_dir>\renders`), and the folder where `sw_export` may replace files it did not write |
 | `vendor_root` | `SWMCP_VENDOR_ROOT` | `<work_dir>\vendor-library` | the vendor library folder: purchased parts' CAD files by part number, read and inserted, never written (`sw_guide vendor-parts`) |
 
-A file that names the host, the share with one alias and its client path, and the work folder:
+A file that names the host and keeps projects in a folder of the user's choosing:
 
 ```json
 {
-  "host": "cad-vm",
-  "share_root": "S:\\",
-  "share_aliases": ["\\\\server\\engineering"],
-  "share_on_mac": "/Volumes/share/",
+  "host": "cad-workstation",
+  "project_root": "%USERPROFILE%\\CAD projects",
   "work_dir": "%USERPROFILE%\\sw-mcp-work"
 }
 ```
 
 - Values may hold `%VARIABLE%`s, and the server expands them.
-- The server rewrites a path that starts with an alias to start with `share_root` before it compares or records the path.
 - An unknown key or a file that cannot be read stops the server at start, and the message names the file.
-- `sw-mcp.exe config` prints the values in use and where each came from. `sw_status` prints the same line first. It says
-  `share: none configured` when there is no share root, and adds `(NOT REACHABLE from this process)` when the share root is not a
-  folder the server can see within 2 s.
-- With no share root, deliver (part and assembly), a bare file name in `sw_export` (the delivered part's project folder) and
-  `sw_render` `save_to` outside the work folder are refused in one sentence that names `share_root` in `sw-mcp.json` and
-  `SWMCP_SHARE_ROOT`, and nothing is written. Saves in the work folder, exports to a full path and renders into the work folder
-  work as before.
-- Deliver refuses a share it cannot reach and names the two causes it knows. Either the drive is not mapped for this Windows user,
-  or the server runs elevated and the drive was mapped without elevation.
-- Deliver and `sw_render` `save_to` write into a project folder on the share and never at the share root itself. They create
-  the missing project folders, and the result lists the folders they made.
-- Deliver does not write over a file it delivered that was changed on the share since (its write time and size are kept in
-  `delivered.txt`): that file counts as the user's edit, and deliver names it and copies nothing. This server's own saves of a
+- `sw-mcp.exe config` prints the values in use and where each came from. `sw_status` prints the same line first. It marks the
+  default project folder `(default)`, and says when the project folder does not exist yet.
+- The project folder is created the first time something is delivered into it.
+- Deliver and `sw_render` `save_to` write into a project's own folder inside the project folder, never at its root. They create
+  the missing folders, and the result lists the folders they made.
+- Deliver does not write over a file it delivered that was changed in the project folder since (its write time and size are kept
+  in `delivered.txt`): that file counts as the user's edit, and deliver names it and copies nothing. This server's own saves of a
   delivered file keep the record in step.
 
 The server stores per-user state in `%LOCALAPPDATA%\sw-mcp`, where it keeps `server.log`, `host.log`, `created.txt` (the files
@@ -212,7 +199,7 @@ With no arguments, `sw-mcp.exe` runs as the stdio server. The same file provides
 | Command | What it prints |
 |---|---|
 | `sw-mcp.exe serve-http [--port n] [--bind address]` | runs the HTTP server (Network access); exit code 3 when a new `sw-mcp.exe` replaced it, 4 when the key is missing or short, 5 when the port is taken |
-| `sw-mcp.exe config` | the host, share and work folder and where each came from (exit code 2 when `sw-mcp.json` is bad) |
+| `sw-mcp.exe config` | the host, project folder and work folder and where each came from (exit code 2 when `sw-mcp.json` is bad) |
 | `sw-mcp.exe tools` | every tool with its description |
 | `sw-mcp.exe call <tool> [args.json]` | one tool call, with its arguments from a JSON file or JSON text (images go to `%LOCALAPPDATA%\sw-mcp`) |
 | `sw-mcp.exe compile <code-file> [members-file]` | compiles a script the way `sw_exec` does and prints the DLL path or the errors, plus any sketch, thread, exit or UI call that `sw_exec` would refuse |
@@ -234,11 +221,10 @@ python tests\drive.py tests\t01_build_part.py tests\out
   output folder (default `tests\out`). Its docstring lists the step forms.
 - The runner uses `SWMCP_EXE` when `sw-mcp.exe` is not in `%USERPROFILE%\sw-mcp`.
 - `T1_tb_cover.py` needs `SWMCP_T1_REF` for its compare steps, and those steps print `SKIP` without it.
-- `t23_hosts.py` takes the share's UNC path from `SWMCP_SHARE_UNC`, or from the mapped drive when that variable is not set.
-  Without a UNC path, its cases 1 and 2 print `SKIP`; case 1 also needs `share_root`. Its case 6 checks a host with no share.
-- Tests that need the engineering share (`t12g`, `t23` case 1, `t26`, `t29`) print `SKIP <what>: no engineering share configured
-  (share_root)` for those cases when `share_root` is not set, and run every other case. `T5`, `T6`, `t15` and `t19` deliver to the
-  share and need it set.
+- `t23_hosts.py` checks the settings file, the variables, a project folder that cannot be created and a host with only the
+  defaults.
+- The tests that deliver (`t12g`, `t15`, `t19`, `t26`, `t29`, `T5`, `T6`) write under `projects\_sw-mcp-tests` in the project
+  folder, the default one when `project_root` is not set.
 - `drive.py` stops a test file with exit code 3 when Windows' committed memory passes `SWMCP_COMMIT_STOP` (default 0.85) of the
   commit limit, or when a `load_host` step fails and the next step does not expect that. A script that runs several files should
   stop on exit code 3. On 2026-12-12 a run went on after `t08` could not reload the host (a test build's host loads only when it is
@@ -246,8 +232,8 @@ python tests\drive.py tests\t01_build_part.py tests\out
 - After about a day of tests (708 new documents in one SOLIDWORKS session), about 30 GB of committed memory was held outside every
   process's own memory, held by SOLIDWORKS (148 GB of address space, about 56,600 handles): Windows' committed memory fell from
   42.8 to 6.8 GB when it exited. Restart SOLIDWORKS between long test sessions.
-- `t25_lib_fixes.py`, `t26_server_fixes.py` and `t27_http.py` need the in-process host. `t26` uses the engineering share when
-  one is configured, and it removes the folders it made there (under `projects\_sw-mcp-tests`) at the end.
+- `t25_lib_fixes.py`, `t26_server_fixes.py` and `t27_http.py` need the in-process host. `t26` removes the folders it made in the
+  project folder (under `projects\_sw-mcp-tests`) at the end.
 
 The tests, grouped by what they cover:
 
@@ -270,8 +256,8 @@ Every phase keeps `t01` to `t08` passing as its regression (`docs/DESIGN.md` sec
 wider runs. The probes in `tests/probes/`, `x01` and `x02` record what SOLIDWORKS does and stay out of the regression.
 
 `python3 tests/lint_paths.py` checks the code, the scripts and the tests for host-specific paths outside the defaults (a Windows
-user name, the Parallels Mac folder, the arm64 Python folder and a literal share drive letter), and `src/` and `lib/` for a client
-machine's path (`/Volumes/`). No file is exempt: the defaults name no share and no client path. It also checks that every test
+user name, a virtual machine's shared host folder, a literal drive letter other than C:), and `src/` and `lib/` for a client
+machine's mount path (`/Volumes/`). No file is exempt. It also checks that every test
 file parses. The script is plain Python, runs on the Mac and never imports a test.
 
 ## Design and probes
@@ -284,4 +270,3 @@ file parses. The script is plain Python, runs on the Mac and never imports a tes
 ## Licence
 
 MIT, see `LICENSE`. SOLIDWORKS is not part of this repository: the server drives a copy that you have installed and licensed.
-`sw_export` reports the licence watermark text that SOLIDWORKS adds to a DXF on a Makers seat, and leaves it in the file.

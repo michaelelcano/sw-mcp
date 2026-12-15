@@ -1,4 +1,4 @@
-# P76 (issue 13 of the food camera report, 2026-12-12): how a sketch dimension to a reference plane, to the origin and to a model edge
+# P76 (issue 13 of a camera module review, 2026-12-12): how a sketch dimension to a reference plane, to the origin and to a model edge
 # arrive through ISketchRelation.GetEntities / GetEntitiesType and the annotation's GetAttachedEntities3 / GetAttachedEntityTypes,
 # and how sw_check health labels them today (it called Right Plane dimensions "to model edge"). On a new scratch part: a 40 x 30 x 20
 # box from the lib, then a sketch on the Front Plane drawn with the plain API (as a UI sketch is): a circle at (10, 5) mm, its centre

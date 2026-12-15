@@ -1,6 +1,6 @@
-// What is still free in an under-defined sketch (docs/DESIGN.md A8). Claude chooses every relation and driving dimension; SOLIDWORKS never
+// What is still free in an under-defined sketch (docs/DESIGN.md A8). The assistant chooses every relation and driving dimension; SOLIDWORKS never
 // dimensions a sketch automatically (R17). When a sketch is under defined, s.Missing() (and Close(), on failure) says exactly which degrees
-// of freedom are free, entity by entity, so Claude can decide what each one means for the design.
+// of freedom are free, entity by entity, so the assistant can decide what each one means for the design.
 //
 // How: there is no API that reports the free degrees of freedom. The library adds trial dimensions (or, where the offset is zero, trial
 // relations that the drawn geometry already satisfies, so nothing moves) and keeps each one SOLIDWORKS makes driving: a measurement that is

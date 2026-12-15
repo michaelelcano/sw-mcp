@@ -24,7 +24,7 @@ from host import work
 
 BLOCK = ntpath.join(work("tests"), "t15_block.SLDPRT")
 DUP = ntpath.join(work("tests", "dup"), "t15_block.SLDPRT")
-DELIVER = host.SHARE + r"projects\_sw-mcp-tests\t15_block.SLDPRT"
+DELIVER = host.PROJECTS + r"projects\_sw-mcp-tests\t15_block.SLDPRT"
 
 TOPICS = ["iterate", "adopt", "outline", "modeling-rules", "sheet-metal", "sketch", "parameters", "features", "pick", "checks",
           "api-quirks", "recipes"]
@@ -174,7 +174,3 @@ STEPS = [
     ("sw_session", {"action": "close", "name": BLOCK, "discard": True}),
     ("expect_error", False),
 ]
-
-# Without an engineering share (share_root) this test has nothing to run: it skips, and says so.
-if not host.need_share("t15 (it delivers its block to the engineering share)"):
-    STEPS = []

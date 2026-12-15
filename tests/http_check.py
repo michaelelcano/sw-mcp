@@ -1,4 +1,4 @@
-"""serve-http checks for t27 (src/Http.cs, src/Driver.cs). drive.py's "run" step starts it on the VM; never run it on the Mac.
+"""serve-http checks for t27 (src/Http.cs, src/Driver.cs). drive.py's "run" step starts it on the SOLIDWORKS machine; never run it elsewhere.
 
 Starts sw-mcp.exe serve-http on 127.0.0.1:18766 with a throwaway key (SWMCP_HTTP_KEY, so the real http.key is not read), checks
 the transport, then the driver lock and the restart after a new build. Prints one PASS or FAIL line per check, then ALL PASS (exit
@@ -222,7 +222,7 @@ def new_build(exe):
 
 def main():
     if not host.WINDOWS:
-        sys.exit("http_check runs on the VM only")
+        sys.exit("http_check runs on the SOLIDWORKS machine only")
     exe = host.EXE
     p = start(exe, KEY, PORT)
     try:

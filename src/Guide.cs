@@ -2,9 +2,9 @@
 // K1 to K3), adopt (A9, D7, D8, D9, M6, M7, R24) and outline (D4), plus modeling-rules (section 5 and 5.1), which Tools.Instructions
 // and the adopt procedure point to. Phase 4 replaces the texts with docs/guide/*.md, embedded, and adds sketch, parameters, features,
 // pick, checks, api-quirks and recipes. The tool reads no model: it is not run through Sw.Run, so it answers while a call is pending
-// and while a sketch is open in SOLIDWORKS (4.11). The texts are ASCII; {dia} becomes the diameter sign when served, {share} the
-// engineering share's root from the host settings (share_root), or the work folder when no share is configured (Z14), so an example
-// path stays a full path (lint_paths refuses a literal drive letter or client path here). C# 5.
+// and while a sketch is open in SOLIDWORKS (4.11). The texts are ASCII; {dia} becomes the diameter sign when served, {projects} the
+// project folder's root from the host settings (project_root), so an example path stays a full path (lint_paths refuses a literal
+// installation folder here). C# 5.
 // Phase 7 (2026-12-12): sketch, parameters, features, pick, checks, api-quirks and recipes are files, docs/guide/<topic>.md, embedded by
 // build.ps1 as resources Guide.<topic>.md; the five topics above stay in this file. Phase 10 (X, 2026-12-12) adds assemblies, a file
 // too (docs/guide/assemblies.md), last in the list so the order earlier topics are listed in does not change.
@@ -22,9 +22,9 @@ namespace SwMcp
             Tool t = new Tool(); t.Name = "sw_guide";
             t.Description = "How to work with this server, by topic; reads no model and answers even while SOLIDWORKS is busy. " +
                 "topic: iterate (change a part that is already built: find the dimension in the outline, the one-call changes, checkpoints and restore, when to run sw_check), " +
-                "adopt (take over a sketch the user drew: read it, state the reading, heal, trace, define, keep his), " +
+                "adopt (take over a sketch the user drew: read it, state the reading, heal, trace, define, keep the user's), " +
                 "outline (read sw_inspect outline: parameters and features with the model axis each dimension runs along, so 'taller' finds its dimension), " +
-                "modeling-rules (the rules every part follows and how Claude defines a sketch), " +
+                "modeling-rules (the rules every part follows and how the assistant defines a sketch), " +
                 "sheet-metal (plate parts for the plasma table and the press brake: parameters, base flange, flanges, bends, the flat DXF and the bend list), " +
                 "sketch (Sk: beginning a sketch, drawing at final size, relations, named dimensions, closing fully defined), parameters (Par: global variables, notes, binding, one-call changes, inch values), " +
                 "features (Ft: extrude, revolve, cut, fillet, chamfer, patterns, mirror, Hole Wizard, shell, editing, deleting, folders, notes), pick (Pick: faces, edges and vertices by position and direction), " +
@@ -55,8 +55,7 @@ namespace SwMcp
                 return ToolResult.Error("sw_guide topic '" + want + "' is not embedded in this build of sw-mcp.exe (docs\\guide was missing when it was built): rebuild with build.ps1 from the whole source folder. Nothing else was done.");
             if (text == null)
                 return ToolResult.Error("sw_guide has no topic '" + A.S(a, "topic", "") + "'. Topics: " + string.Join(", ", GuideTopicNames) + ". Nothing else was done.");
-            string share = HostConfig.HasShare ? HostConfig.ShareRoot : HostConfig.WorkDir.TrimEnd('\\') + "\\";   // Z14: no share, the work folder
-            return new ToolResult().Text(text.Replace("{dia}", ((char)0xD8).ToString()).Replace("{share}", share).Replace("\r\n", "\n").Trim());
+            return new ToolResult().Text(text.Replace("{dia}", ((char)0xD8).ToString()).Replace("{projects}", HostConfig.ProjectRoot).Replace("\r\n", "\n").Trim());
         }
 
         // A topic written as a file, docs/guide/<topic>.md, embedded by build.ps1 as the resource Guide.<topic>.md; null when there is
@@ -75,9 +74,9 @@ namespace SwMcp
         const string GuideList =
             "sw_guide topics (sw_guide {\"topic\": \"<name>\"}):\n" +
             "  iterate         change a part that is already built, in place: find the dimension, the one-call changes, checkpoints, restore, checks\n" +
-            "  adopt           take over a sketch the user drew in SOLIDWORKS: read it, state the reading, heal, trace, define, keep his\n" +
+            "  adopt           take over a sketch the user drew in SOLIDWORKS: read it, state the reading, heal, trace, define, keep the user's\n" +
             "  outline         read sw_inspect outline: parameters, features, the axis tags, finding the dimension a request means\n" +
-            "  modeling-rules  the rules every part follows (R1 to R25) and how Claude defines a sketch (the intent procedure)\n" +
+            "  modeling-rules  the rules every part follows (R1 to R25) and how the assistant defines a sketch (the intent procedure)\n" +
             "  sheet-metal     plate parts for the plasma table and the press brake: sm_t / sm_r / sm_k, flanges, bends, flat DXF, bend list\n" +
             "  sketch          Sk: begin on a plane or face, draw at final size, relations, named dimensions, close fully defined\n" +
             "  parameters      Par: global variables with notes, binding dimensions, expressions, one-call changes, inch values\n" +
@@ -115,8 +114,8 @@ sw_guide sheet-metal: plate parts for the plasma table and the press brake
 7. The bend list: sw_inspect {""sections"": [""bends""]} or Sm.Bends(): one line per bend in fold order, named by its feature, with the
    angle, direction (up or down as the flat is seen, the same as the DXF layers), inside radius, K, bend allowance and deduction, and
    the distances from the bend line to the outer edges for the backgauge. The part is flattened and folded again.
-   sw_export {""path"": ""{share}projects\<project>\plasma\part_bends.csv"", ""table"": ""bends""} writes it as CSV.
-8. The flat DXF: sw_export {""path"": ""{share}projects\<project>\plasma\part.dxf"", ""dxf_mode"": ""flat_pattern"", ""units"": ""mm"" or ""in""}. Bend lines go on
+   sw_export {""path"": ""{projects}<project>\plasma\part_bends.csv"", ""table"": ""bends""} writes it as CSV.
+8. The flat DXF: sw_export {""path"": ""{projects}<project>\plasma\part.dxf"", ""dxf_mode"": ""flat_pattern"", ""units"": ""mm"" or ""in""}. Bend lines go on
    BEND_UP and BEND_DOWN, outline and holes on CUT; the extents are checked against the flat. The SOLIDWORKS Maker watermark (two
    MTEXT lines outside the outline) is reported, never stripped: the licence is for personal use.
 ";
@@ -159,16 +158,16 @@ the project folder as the record of the first version only. After delivery (sw_s
 4. Undo: sw_session {""action"": ""restore""} goes back to the latest checkpoint; name: a checkpoint's number or label for an older one;
    sw_session {""action"": ""checkpoints""} lists them (the last 20 per part are kept). A restore checkpoints the current state first,
    so another restore undoes it. It refuses while a sketch or PropertyManager page is open in SOLIDWORKS, and when the user changed the
-   part in SOLIDWORKS since this server's last call: his work is not thrown away unless he asked (discard_user_changes: true).
+   part in SOLIDWORKS since this server's last call: the user's work is not thrown away unless they asked (discard_user_changes: true).
    SOLIDWORKS' own undo (sw_session undo) is not the way back: after API edits it stepped back several edits at once and removed
    equations.
 5. Checks are not part of an edit. Run sw_check {""action"": ""health""} after the first build, after a change to sketches or
    features, and when the user asks; sw_check {""action"": ""flex""} after the first build and after a change to what the parameters
    drive (a new feature, a re-profiled sketch). A value change inside the flexed ranges needs neither.
-6. The user's changes: a result that starts with ""CHANGED IN SOLIDWORKS SINCE"" means he edited the part himself. Build on his
+6. The user's changes: a result that starts with ""CHANGED IN SOLIDWORKS SINCE"" means the user edited the part. Build on the user's
    version and never put it back; sw_changes {""action"": ""show""} lists everything with old and new values.
-7. ""REFUSED: sketch '...' is open for editing in SOLIDWORKS"": he is working in the part. Ask him to exit the sketch (or close the
-   PropertyManager page) and retry; nothing closes it for him.
+7. ""REFUSED: sketch '...' is open for editing in SOLIDWORKS"": the user is working in the part. Ask the user to exit the sketch (or close the
+   PropertyManager page) and retry; nothing closes it for the user.
 8. Saving and long scripts. Checkpoints are copies: the part itself stays unsaved after an edit (only a script that edits existing
    features saves it first). sw_session {""action"": ""save""} writes it; save: true on sw_exec saves a part this server created and
    saved once, after a script that ran cleanly (never the user's file; a part never saved needs sw_session save_as first).
@@ -176,10 +175,9 @@ the project folder as the record of the first version only. After delivery (sw_s
    and continue from there. A call that outlives its timeout_s (sw_exec: default 120, at most 600) goes on inside SOLIDWORKS; the
    answer says so, other calls answer busy until it ends, and sw_status {""wait_s"": 120} waits for it and shows its result.
 9. Pictures and files for the user. sw_render also writes its pictures as PNG files, by default in the renders folder of the
-   work folder (named after the part and the time). save_to puts them in a .png file or a folder in the work folder or on the
-   engineering share, and the result gives each file's path, with the client machine's path for a file on the share when the
-   host settings give it (share_on_mac). sw_session deliver creates the project folders it needs on the share (never the share
-   root itself) and names them. With no share configured (share_root), deliver and save_to outside the work folder are refused.
+   work folder (named after the part and the time). save_to puts them in a .png file or a folder in the work folder or the
+   project folder, and the result gives each file's path. sw_session deliver puts a finished part in a project's own folder inside the project
+   folder (never at its root), creates the folders it needs and names them.
    sw_check {""action"": ""interference""} checks a part against another one placed beside it (sw_guide checks).
 
 On the bracket: ""upright 15 mm taller"" is sw_parameters set leg_b 55 (leg_b is the [Y] dimension); ""bigger inside fillet"" is
@@ -190,17 +188,17 @@ closed up from 20 to 10 in one two-line script, so the third slot stays on the 5
         const string GuideAdopt = @"
 sw_guide adopt: take over a sketch the user drew
 
-He sketches roughly on the part (a rib outline, a cut-out; perhaps not closed, perhaps on a face) and says ""take it from there"". The
-aim is one iteration: read it, say what it is, build it properly, keep his.
+The user sketches roughly on the part (a rib outline, a cut-out; perhaps not closed, perhaps on a face) and says ""take it from there"". The
+aim is one iteration: read it, say what it is, build it properly, keep the user's.
 
 1. Find it. sw_inspect {""sections"": [""sketches""]} lists every sketch: a default name (Sketch5), ""not used"", UNDER DEFINED and open
    chains mark a rough one. A result that starts with ""CHANGED IN SOLIDWORKS SINCE ... new sketch 'Sketch5'"" names it too. If a call
-   answers ""REFUSED: sketch 'Sketch5' is open for editing"", he is still drawing: ask him to exit the sketch first.
+   answers ""REFUSED: sketch 'Sketch5' is open for editing"", the user is still drawing: ask the user to exit the sketch first.
 2. Read it, out of process; nothing in it changes:
      sw_inspect {""sections"": [""sketch""], ""feature"": ""Sketch5"", ""detail"": ""adopt""}
    gives the plane or face in model terms with a Pick call; every point also in model mm; the contours (closed loops, open chains
-   and their ends, gaps such as ""gap 0.6 mm: P6.2 .. P1.1"", crossings, zero-length segments); his relations (H/V and coincident marked
-   ""inferred while drawing?"") and his dimensions, whose values are intent; observations, each a prompt and never applied (lines nearly
+   and their ends, gaps such as ""gap 0.6 mm: P6.2 .. P1.1"", crossings, zero-length segments); the user's relations (H/V and coincident marked
+   ""inferred while drawing?"") and the user's dimensions, whose values are intent; observations, each a prompt and never applied (lines nearly
    level or vertical, near-equal lengths, ends near a model edge with the Pick call for that edge, near-tangent joins, near-symmetry,
    values near a parameter); splines with their fit points; size and the features it overlaps.
      sw_render {""sketch"": ""Sketch5""}
@@ -210,30 +208,30 @@ aim is one iteration: read it, say what it is, build it properly, keep his.
    base leg's top to the upright, inner corner on the bend; I'll close the 0.6 mm gap, make the 1.2 deg line level and move the end
    that stops 0.4 mm short onto the upright's top edge, then extrude it mid-plane 4 mm as 'Rib'.""
 4. Build at once or ask. Build at once, on the automatic checkpoint, when the result is one new feature or a new profile. State
-   the reading and wait for his OK when it would change or delete existing features, when the feature belongs before existing ones in
+   the reading and wait for the user's OK when it would change or delete existing features, when the feature belongs before existing ones in
    the tree (a rib under a fillet: Ft.RollTo), or when the topology is unclear (open or closed, which side is material).
 5. The adopt script: one sw_exec call in the in-process host, every sketch it opens closed in it. In outline:
      RoughSketch r = Rough.Read(""Sketch5"")
-                                his sketch as data: r.Plane (for Sk.Begin), r.Contours (his segment ids, Closed), r.Notes
+                                the user's sketch as data: r.Plane (for Sk.Begin), r.Contours (the user's segment ids, Closed), r.Notes
      r.Healed(snap: 0.5)        gaps closed at their midpoint, ends within 0.5 mm moved onto the edge or vertex they are near,
-                                zero-length and duplicate segments dropped; every point moved over 0.05 mm is listed. His sketch is
+                                zero-length and duplicate segments dropped; every point moved over 0.05 mm is listed. The user's sketch is
                                 not touched; the script chooses what to use.
      SkSketch s = Sk.Begin(r.Plane, ""Rib profile"").For(Sk.Use.Boss); RoughMap m = s.Trace(contour);
-                                his contour redrawn at true size as lines and arcs with shared ends and no other relation (splines
+                                the user's contour redrawn at true size as lines and arcs with shared ends and no other relation (splines
                                 become lines and tangent arcs, listed); m.Line(""L3.1""), m.Arc(""A4.1""), m.Point(""P6.2"") give the
-                                new handle for his id, so relations and dimensions are written against what he drew.
+                                new handle for the user's id, so relations and dimensions are written against what the user drew.
      then define it by the intent procedure (sw_guide modeling-rules): relations for what is level, equal, tangent or centred; ties
      to the origin and base planes (to a model edge only where its feature is an early, stable one); named dimensions with design
      values bound to parameters; Close() fully defined.
      one feature: a new boss, cut or rib-like extrude at the end of the tree; or a silhouette cut (the outline and a bounding
-     rectangle, cut through all both ways); or, only when he asks, a re-profile of an existing feature's sketch (Sk.Edit).
+     rectangle, cut through all both ways); or, only when the user asks, a re-profile of an existing feature's sketch (Sk.Edit).
      Rough.Keep(""Sketch5"", ""rib"")
-                                keeps his sketch exactly as drawn: renamed 'Rough rib', hidden, moved into the 'Rough sketches'
+                                keeps the user's sketch exactly as drawn: renamed 'Rough rib', hidden, moved into the 'Rough sketches'
                                 folder and recorded in custom property swmcp_rough:Rough rib. It refuses a sketch a feature uses.
-6. His sketch stays his (R24). Claude draws a new sketch beside it and keeps his as drawn. No feature may use a kept rough sketch
-   (every Ft creator refuses it), and sw_check health lists it as INFO only. Never done to his sketch: MergePoints, Repair Sketch,
-   Close Sketch to Model, derived sketches, copy and paste, Convert Entities of his segments, automatic dimensions (R17).
-7. On a file this server did not create, adopt in a copy (sw_session save_as with copy: true) and tell him which file to open.
+6. The user's sketch stays theirs (R24). The assistant draws a new sketch beside it and keeps the user's as drawn. No feature may use a kept rough sketch
+   (every Ft creator refuses it), and sw_check health lists it as INFO only. Never done to the user's sketch: MergePoints, Repair Sketch,
+   Close Sketch to Model, derived sketches, copy and paste, Convert Entities of the user's segments, automatic dimensions (R17).
+7. On a file this server did not create, adopt in a copy (sw_session save_as with copy: true) and tell the user which file to open.
 8. After: sw_render {""sketch"": [""Rough rib"", ""Rib profile""]} shows both; sw_check {""action"": ""health""} should be clean with
    the rough sketch as INFO; one sw_session restore brings back the rough-only state.
 ";
@@ -264,11 +262,11 @@ Finding the dimension:
   fillet"": [R]; ""more holes"", ""three slots"": [n] (and check the pattern still fits: the spacing may have to close up).
 - Prefer the parameter line: change the parameter and every dimension it drives follows. A size no parameter drives is changed with
   sw_set_dimensions by its name.
-- Two candidates with the same tag (an upright and a rib, both [Y]): take the one in the feature he named, or ask, naming both.
+- Two candidates with the same tag (an upright and a rib, both [Y]): take the one in the feature the user named, or ask, naming both.
 - Every argument that takes a feature name matches loosely: case, spaces and underscores are folded, so rib_left, Rib Left and rib left
   all find 'Rib left'; when two features match, the call is refused and names both.
 - feature: ""bracket"" expands one feature to its full line plus its sketch's entity block (as sw_inspect sketch prints it).
-- He selected something in SOLIDWORKS: sw_inspect {""sections"": [""selection""]}; a selected face or edge prints its feature's outline
+- The user selected something in SOLIDWORKS: sw_inspect {""sections"": [""selection""]}; a selected face or edge prints its feature's outline
   line, so ""make this taller"" names the dimension.
 - Other sections: sketches (one line per sketch: plane, used by, status, contours, rough, hidden, OPEN FOR EDITING), features
   (each feature's full definition), parameters, dimensions, equations.
@@ -276,7 +274,7 @@ Then sw_guide iterate for the change itself.
 ";
 
         const string GuideRules = @"
-sw_guide modeling-rules: what every part follows and how Claude defines a sketch
+sw_guide modeling-rules: what every part follows and how the assistant defines a sketch
 
 The library enforces the hard rules (the script fails and says why); sw_check {""action"": ""health""} applies the same rules to an
 existing part, the user's included, and classes each finding ERROR, NOTE or INFO.
@@ -304,7 +302,7 @@ R20 A profile centred on an origin axis is held centred (Midpoint, Symmetric, Ce
 R21 Dimensions go to geometry, or to helpers with a meaning (slot axis, symmetry axis, bolt circle, pattern frame).
 R22 A dimension name says what it controls: not d1, w or tmp; not _r on a diameter or _d on a radius.
 R23 Values are design values: more than 3 decimals (mm) or 2 (degrees) with no binding means derived, so bind it.
-R24 A rough sketch the user drew and Claude adopted is kept exactly as drawn: 'Rough <purpose>', hidden, in 'Rough sketches', never
+R24 A rough sketch the user drew and the assistant adopted is kept exactly as drawn: 'Rough <purpose>', hidden, in 'Rough sketches', never
     used by a feature (sw_guide adopt). Health: INFO.
 R25 A reference body (a scan, another maker's STEP) is kept apart: 'Reference' folder, hidden, out of volume, mass, box and exports.
 R26 and R27 (sheet metal: made as cut and bent; thickness, bend radius and K-factor from sm_t, sm_r, sm_k) come with the sheet-metal
@@ -312,7 +310,7 @@ R26 and R27 (sheet metal: made as cut and bent; thickness, bend radius and K-fac
 Also ERROR in health: rebuild errors, broken or disabled equations. INFO: suppressed features, body count, configurations.
 The verdict line is HEALTH: clean (n notes, m info), or HEALTH: n errors.
 
-How Claude defines a sketch (the intent procedure). Design intent is how the model behaves when a dimension changes: every relation and
+How the assistant defines a sketch (the intent procedure). Design intent is how the model behaves when a dimension changes: every relation and
 every driving dimension answers ""if something changes, what must stay true?"". Always zero, level, square, the same, smooth or centred
 is a relation; a value someone chooses, makes or inspects is a dimension, measured from the datum the function makes it relative to and
 named for its purpose.

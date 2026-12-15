@@ -4,8 +4,8 @@
 //   (a) the plane, or the face in model terms with the Pick call that selects it;   (b) every point also in model mm;
 //   (c) contours from an end-point graph next to CheckFeatureUse: open chains with both ends, closed loops, gaps, ends that look joined
 //       but are not merged, branch points, crossings, T-junctions, zero-length and duplicate segments;
-//   (d) his relations, external entities as model geometry with a Pick call, H/V and coincident marked "inferred while drawing?", and
-//       his dimensions;
+//   (d) the user's relations, external entities as model geometry with a Pick call, H/V and coincident marked "inferred while drawing?", and
+//       the user's dimensions;
 //   (e) observations, each a question and never applied: near H/V, near-equal lengths and radii, ends near a model edge or vertex seen
 //       along the sketch normal, joins near tangent, near-symmetry, near-concentric arcs, values near a parameter;
 //   (f) splines and ellipses with their points, text and blocks (listed, never adopted);   (g) size, centroid and overlapped features.
@@ -23,11 +23,11 @@ using SolidWorks.Interop.sldworks;
 
 namespace SwLib
 {
-    // A point of the sketch: his id, sketch mm, model mm. Points computed by the reader (an arc's midpoint) have the id "".
+    // A point of the sketch: the user's id, sketch mm, model mm. Points computed by the reader (an arc's midpoint) have the id "".
     public sealed class RoughPoint
     {
         public string Id = ""; public double X, Y; public double[] Model = new double[3];
-        internal List<string> Ids = new List<string>();   // his point ids this point stands for (several once healing merged ends)
+        internal List<string> Ids = new List<string>();   // the user's point ids this point stands for (several once healing merged ends)
         internal ISketchPoint P;
         public string ModelText { get { return "model (" + Ctx.N(Model[0]) + ", " + Ctx.N(Model[1]) + ", " + Ctx.N(Model[2]) + ")"; } }
         public override string ToString() { return (Id == "" ? "" : Id + " ") + "(" + Ctx.N(X) + ", " + Ctx.N(Y) + ")"; }
@@ -38,7 +38,7 @@ namespace SwLib
         }
     }
 
-    // One segment of his sketch. Kind: line, arc, circle, ellipse, spline, parabola, text or other. Start and End are null for a closed
+    // One segment of the user's sketch. Kind: line, arc, circle, ellipse, spline, parabola, text or other. Start and End are null for a closed
     // curve (circle, whole ellipse) and the same point for a closed spline. Mid: a point halfway along an arc, spline or ellipse arc.
     // Fit: a spline's fit points, or an ellipse's centre, major and minor points.
     public sealed class RoughSeg
@@ -52,7 +52,7 @@ namespace SwLib
         public bool Open { get { return Start != null && End != null && Start.Id != End.Id; } }
         public override string ToString() { return Id; }
 
-        // A copy whose points come from map (by id) or are copied into it; his sketch is never touched.
+        // A copy whose points come from map (by id) or are copied into it; the user's sketch is never touched.
         internal RoughSeg Copy(Dictionary<string, RoughPoint> map)
         {
             RoughSeg c = new RoughSeg(); c.Id = Id; c.Kind = Kind; c.Construction = Construction; c.Radius = Radius; c.Length = Length; c.Ccw = Ccw; c.Seg = Seg; c.Order = Order;
@@ -77,7 +77,7 @@ namespace SwLib
         public List<RoughSeg> Segs = new List<RoughSeg>();
         public List<bool> Reversed = new List<bool>();
         public RoughPoint First, Last;
-        internal SkXf Xf;   // his sketch's transform: Trace maps his points through model space
+        internal SkXf Xf;   // the user's sketch's transform: Trace maps the user's points through model space
         internal int Order;
         public RoughPoint From(int i) { return Reversed[i] ? Segs[i].End : Segs[i].Start; }
         public RoughPoint To(int i) { return Reversed[i] ? Segs[i].Start : Segs[i].End; }
@@ -94,7 +94,7 @@ namespace SwLib
 
     public sealed class RoughGap { public RoughPoint A, B; public double Distance; }
 
-    // An end of his sketch near model geometry seen along the sketch normal: the edge or vertex, how far, and the Pick call that selects it.
+    // An end of the user's sketch near model geometry seen along the sketch normal: the edge or vertex, how far, and the Pick call that selects it.
     public sealed class RoughNear
     {
         public RoughPoint Point; public double Distance; public bool Vertex; public string What, Pick;
@@ -192,7 +192,7 @@ namespace SwLib
             if (Defects.Count == 0) o.Add("    no gaps, unmerged ends, branch points, crossings, T-junctions, zero-length or duplicate segments");
             o.Add("  (d) relations as drawn: " + (Relations.Count == 0 ? "none" : Relations.Count.ToString(CultureInfo.InvariantCulture)));
             foreach (string s in Relations) o.Add("    " + s);
-            o.Add("    dimensions (his values are intent): " + (Dimensions.Count == 0 ? "none" : string.Join("; ", Dimensions.ToArray())));
+            o.Add("    dimensions (the user's values are intent): " + (Dimensions.Count == 0 ? "none" : string.Join("; ", Dimensions.ToArray())));
             o.Add("  (e) observations, each a question, never applied:");
             foreach (string s in Observations) o.Add("    " + s);
             if (Observations.Count == 0) o.Add("    (none)");
@@ -270,7 +270,7 @@ namespace SwLib
             return Print(d);
         }
 
-        // ------------------------------------------------------------------------------------------------ reading his sketch
+        // ------------------------------------------------------------------------------------------------ reading the user's sketch
         sealed class Rd
         {
             public IModelDoc2 Doc; public ISketch S; public IFeature F; public SkXf Xf;
@@ -632,7 +632,7 @@ namespace SwLib
             return new double[] { p[0] + t * rx, p[1] + t * ry };
         }
 
-        // Distance from (x, y) to a segment of his sketch and the nearest point on it: exact for lines, arcs and circles.
+        // Distance from (x, y) to a segment of the user's sketch and the nearest point on it: exact for lines, arcs and circles.
         internal static double Closest(RoughSeg g, double x, double y, out double[] foot)
         {
             foot = null;
@@ -655,7 +655,7 @@ namespace SwLib
             return best;
         }
 
-        // ------------------------------------------------------------------------------------------------ (d) his relations
+        // ------------------------------------------------------------------------------------------------ (d) the user's relations
         static void ReadRelations(Rd d, RoughReport r)
         {
             HashSet<string> own = new HashSet<string>(d.Pts.Keys); foreach (RoughSeg g in d.Segs) own.Add(g.Id);

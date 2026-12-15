@@ -29,8 +29,8 @@ user and the client a shared language for design intent. Four things make that w
    reads it, states its reading and builds a fully defined sketch and features from it, keeping the user's sketch (4.11, A9).
    After the first build every change is an edit in place with a checkpoint and a short result (4.10, K1, K2).
 
-**The file in the round trip.** The client builds in `<work_dir>\<project>\` (4.14). `sw_session deliver` (G3) copies the file to
-the share and registers that path as server-created, so the server may read back and change the file the user edits.
+**The file in the round trip.** The client builds in `<work_dir>\<project>\` (4.14). `sw_session deliver` (G3) copies the file into
+the project folder and registers that path as server-created, so the server may read back and change the file the user edits.
 
 The functional requirements, and where this document covers them:
 
@@ -77,7 +77,7 @@ These are hard constraints on the code and on anyone, a person or a client, who 
    ACCESS VIOLATION`) the script's `finally` blocks did not run: check the preferences (4.7), record the call in `docs/PROBES.md`,
    and never retry that call shape. Continue only if every open document is server-created, and tell the user a restart gives a
    clean state. After a second fault, or any fault with a user document open, stop, save what is good under a new name and report.
-9. **Outputs go through deliver.** Files for the user go to the project folder on the share through `sw_session deliver` (G3);
+9. **Outputs go through deliver.** Files for the user go to the project's folder inside the project folder through `sw_session deliver` (G3);
    development files stay in the repository. On a host whose disk has no backup, nothing of value stays only in `<work_dir>`.
 10. **No model names.** Commits end with the attribution line the session is given; the repository names no AI model elsewhere.
 11. **Preferences are the user's.** `sw-mcp.exe` sets and restores any preference a script needs (4.7); a script never sets one.
@@ -101,9 +101,8 @@ tests\drive.py tests\t01_build_part.py tests\out` for one test (`README.md`, Tes
 {"as_user": True})` for a second server playing the user (D5b), and `("run", {...})`. `tests/lint_paths.py` needs no SOLIDWORKS.
 
 **Hosts and access.** SOLIDWORKS, sw-mcp and the shell that starts it run as one Windows user in the signed-in, unlocked desktop
-session, without elevation: an elevated server finds no SOLIDWORKS in the Running Object Table and no drive mapped without
-elevation. Only `register-host.ps1` runs elevated, and the user runs it. A 3DEXPERIENCE sign-in expires (after a day, or a week
-when remembered) and a VM has no offline mode, so no host is always on.
+session, without elevation: an elevated server finds no SOLIDWORKS in the Running Object Table. Only `register-host.ps1` runs elevated, and the user
+runs it.
 
 ## 3. What exists
 
@@ -193,26 +192,24 @@ box from body extreme points, so a visible sketch does not inflate it (K2).
 
 **4.13 Files for the shop and for analysis.** `sw_export` writes a flat-pattern DXF and bend list, a STEP with its face map, panel
 DXFs and a cut list into the project folder where `sw_session deliver` put the part, in `plasma\`, `fea\` and `cnc\` (M15), and
-replaces only files it wrote. The watermark a Makers seat adds to a DXF is reported, never stripped (M9).
+replaces only files it wrote.
 
-**4.14 One build, any Windows host and user.** No code, script or test names a Windows user, a host folder or a share's drive
-letter or client path (`tests/lint_paths.py` checks it). Host facts come from `sw-mcp.json` beside `sw-mcp.exe`,
+**4.14 One build, any Windows host and user.** No code, script or test names a Windows user, a host folder or a drive
+letter (`tests/lint_paths.py` checks it). Host facts come from `sw-mcp.json` beside `sw-mcp.exe`,
 written by the installer (H4), never by `build.ps1`. An environment variable overrides the file, which overrides the default.
 
 | Key | Variable | Default | Used for |
 |---|---|---|---|
 | `host` | `SWMCP_HOST` | the computer name | `sw_status`, `server.log` |
-| `share_root` | `SWMCP_SHARE_ROOT` | none | deliver (G3), exports (4.13), render `save_to`; a drive letter or a UNC path. With none, deliver is refused and the other two write only in `work_dir` |
-| `share_aliases` | `SWMCP_SHARE_ALIASES` | none | other spellings of the share root, such as its UNC path; ignored without `share_root` |
-| `share_on_mac` | `SWMCP_SHARE_MAC` | none | the client machine's path to the share, which deliver, export and render results print beside the host path; with none they print the host path only |
+| `project_root` | `SWMCP_PROJECT_ROOT` | `Documents\sw-mcp-projects`, created on first use | the project folder: deliver (G3), exports beside a delivered part (4.13), render `save_to` |
 | `work_dir` | `SWMCP_WORK_DIR` | `%USERPROFILE%\sw-mcp-work` | scratch parts, checkpoints (K1), renders, and the folder where `sw_export` may replace files |
 | `vendor_root` | `SWMCP_VENDOR_ROOT` | `<work_dir>\vendor-library` | the vendor library folder (Y1) |
 
-- **Aliases.** A path that starts with an alias is rewritten to start with `share_root` before it is compared, registered or
-  hashed, so a file reached by drive letter and by UNC path is one file.
+- **Local storage.** The repository assumes the project folder and the work folder are on the host's own disk. An installation
+  that keeps projects elsewhere points `project_root` there; nothing in the server knows about network drives.
 - **Bad configuration and status.** An unknown key or an unreadable file stops the server at start and names the file. `sw-mcp.exe
-  config` prints the values in use and where each came from; `sw_status` prints the same line first, with `(NOT REACHABLE from
-  this process)` when the share root cannot be seen within 2 s. Deliver refuses a share it cannot reach.
+  config` prints the values in use and where each came from; `sw_status` prints the same line first, and says when
+  the project folder does not exist yet. Deliver creates it on first use, and refuses, naming the error, when it cannot.
 - **Per-user state stays per user** (`%LOCALAPPDATA%\sw-mcp`, `%TEMP%\sw-mcp-*`), as SOLIDWORKS, its preferences and the Running
   Object Table are. So `created.txt` is per host (M21).
 - **After a SOLIDWORKS release change:** run `build.ps1` (it rebuilds the host when the interop version changed), have the user
@@ -486,9 +483,9 @@ Every `Ft` call takes the feature name first (R14), names its dimensions and acc
 - **G2 Reference bodies, placed** (FR6). `Ft.Reference(name, stepPath, transform, bodies, replace)` imports a STEP into a
   temporary part, copies the chosen bodies, applies the transform and creates them in the part with no file reference, hidden and
   filed in the `Reference` folder (R25). `Ft.ReferenceTransform(pointPairs)` gives a rigid best fit. Open (Phase 6).
-- **G3 `sw_session deliver`.** Saves the document, copies the file into a project folder under `<share>`, registers it as
-  server-created and names the file the user should open. It refuses an unreachable share, never writes at the share root, creates
-  missing project folders and never overwrites a delivered file that changed on the share. Built and tested (t12g, t26, T5, T6).
+- **G3 `sw_session deliver`.** Saves the document, copies the file into a project's folder under `<project_root>`, registers it
+  as server-created and names the file the user should open. It creates the project root when it is missing, never writes at the root itself,
+  creates missing folders and never overwrites a delivered file that changed in the project folder. Built and tested (t12g, t26, T5, T6).
 - **G4 Reading and fitting references.** `sw_inspect references`, and a `reference:` argument on the checks. Open (Phase 6).
 - **G5 Own bodies and the reference registry** (4.12). `Bodies.Own()` and `Bodies.IsReference(b)`. Open (Phase 6).
 
@@ -573,7 +570,7 @@ Scope: M9. N1 to N5 are built and tested (t19, t19a); the shop check (the DXF in
   `BUSY`; `sw_status`, `sw_dialog`, `sw_guide` and `sw_api_docs` never wait. Built and tested (t27).
 - **V2 A second host.** The same build installed by `install.ps1` on another Windows machine or VM, with its own `sw-mcp.json` and
   key; one SOLIDWORKS at a time (ground rule 12). In order: the user installs SOLIDWORKS there at the first host's release, signs
-  in and maps the share (M19); the server is installed as that user (M18, H4); probes P61 to P66 and the whole suite run; then the
+  in (M19); the server is installed as that user (M18, H4); probes P61 to P66 and the whole suite run; then the
   code the probes call for, and the shared delivered list (M21). Gated on the owner's decision to add a host.
 
 ### W. Cabinets (FR7; `lib/Cab.cs`, `lib/FtBore.cs`, `src/CutList.cs`)
@@ -659,8 +656,8 @@ Gaps found by reading the code as a maker and as a stranger installing the tool;
 - **Z11 Multibody work.** Feature scope, body names, split, mirror, move and copy body, scale, save bodies as parts.
 - **Z12 Checks along a build direction.** `sw_check print` (overhangs, bridges, thin walls) and `sw_check machining`.
 - **Z13 Tool description size.** Hold each description near 1,200 characters; move the rest into guide topics per tool.
-- **Z14 Optional share (done).** `share_root` and `share_on_mac` default to none: deliver is refused with a message that names
-  the setting, render and export write in `work_dir`, and a client path is printed only when `share_on_mac` is set (4.14).
+- **Z14 A local project folder (done).** `project_root` defaults to `Documents\sw-mcp-projects`, created on first deliver, so
+  deliver works with no configuration. The repository assumes local storage: no aliases, no client paths (4.14).
 - **Z15 Safety defaults.** A user-file policy; tool annotations; `serve-http` local by default; a restricted script mode.
 - **Z16 Publishing readiness.** A changelog, examples, offline tests in CI, a lint over the docs and the served text.
 - **Z17 After install.** `sw-mcp.exe doctor` and `selftest`, a section on connecting a client, an uninstall script.
@@ -733,7 +730,7 @@ The regression and feature tests (`tests/tNN_*.py`). Every phase keeps `t01` to 
 | t20 | F4 to F6 (open) |
 | t21 | G2, G4, G5, R25 (open) |
 | t22 | W1 to W5 on one scratch cabinet (written) |
-| t23 | V1: `sw-mcp.json` and `SWMCP_*` overrides, share aliases, a UNC share root, the work-folder override, an unreachable share refused |
+| t23 | V1: `sw-mcp.json` and `SWMCP_*` overrides, the work-folder override, a project root that cannot be created, the defaults |
 | t24 | C8 Hole Wizard and C9 Shell |
 | t25 | the library fixes of 2026-12-12, and parameters shared between parts (X5) |
 | t26 | the server fixes of 2026-12-12: the picture after a script, flex in inches, `save`, time limits, PNG files, interference, deliver folders |
@@ -781,20 +778,20 @@ Each row is a decision the owner took or a default that holds until the owner sa
 | M5 | Publishing | Published under the MIT licence, copyright "The sw-mcp authors". Publishing is the owner's step, and nothing private goes into the tree (ground rule 4). |
 | M6 | Adopting a rough sketch | Alongside: the client draws a new, fully defined sketch and keeps the user's exactly as drawn (R24), after a checkpoint. The user's sketch is re-profiled in place only on request. |
 | M7 | Build at once or wait | Build at once, on a checkpoint, when the result is one new feature or one new profile. State the reading and wait when existing features change or the topology is unclear. Splines are redrawn as lines and tangent arcs and listed. |
-| M8 | Light result and checkpoints | One 800 × 600 image of the changed area per editing call, never a four-view sheet. Checkpoints in `<work_dir>\checkpoints` on the host that took them, the last 20 per document, never on the share. |
+| M8 | Light result and checkpoints | One 800 × 600 image of the changed area per editing call, never a four-view sheet. Checkpoints in `<work_dir>\checkpoints` on the host that took them, the last 20 per document, never in the project folder. |
 | M9 | Sheet-metal scope and licence | Base flange, edge flange, sketched bend and flat pattern; miter flanges, hems, jogs, lofted bends and forming tools stay out. On a non-commercial licence the DXF watermark is reported and never stripped, and commercial work needs a commercial seat. |
 | M10 | Bend data until a test bend | `sm_k` = 0.44 (air-bent mild steel runs about 0.42 to 0.45) and `sm_r` = `sm_t`, both flagged as placeholders in every bend list until a test bend sets them. No gauge tables. |
 | M11 | Brake tooling data | None is built in. The die opening, the rating and the rated length are given in the call; otherwise N5 prints `tooling unknown`. |
 | M12 | Scan references | STEP only: a fitted body or a reduced faceted mesh. Meshes are not imported. |
 | M13 | Parameters in inches | Allowed (`Sm.SetIn`); `Par.Get` stays in mm. |
 | M14 | Cabinet master | One multibody master part holds the parameters and gives the cut list and the panel DXFs. The assembly is saved from its bodies, with mates only for moving parts (W5). Bore depth and CAM layer names follow the user's hardware and CAM. |
-| M15 | Where shop and analysis files go | `sw_export` writes into the delivered part's project folder on the share, in `plasma\`, `fea\` and `cnc\`, and never replaces a file it did not write (4.13). |
+| M15 | Where shop and analysis files go | `sw_export` writes into the delivered part's folder in the project folder, in `plasma\`, `fea\` and `cnc\`, and never replaces a file it did not write (4.13). |
 | M16 | Order of sheet metal and references | Sheet metal first (Phase 5), references after (Phase 6). |
 | M17 | Unsaved user changes before an edit script | The server checkpoints the saved file, then saves the open changes into it, and the result says so (4.9 b). |
-| M18 | Windows user on a second host | One Windows user runs SOLIDWORKS, the server and the share mapping in one session. Which account that is: local to the first installation; not part of the published tool. |
-| M19 | The share on a second host | The same spelling of the share root on every host, with the UNC path in `share_aliases`, so recorded paths and assembly references stay valid. |
+| M18 | Windows user on a second host | One Windows user runs SOLIDWORKS and the server in one session. Which account that is: local to the first installation; not part of the published tool. |
+| M19 | The project folder on a second host | The same project root path on every host, so recorded paths and assembly references stay valid. |
 | M20 | Source on a second host | Local to the first installation; not part of the published tool. A published build is installed with `install.ps1`. |
-| M21 | A delivered part on another host | A list of delivered paths kept on the share, so that a path listed there counts as server-created on any host. Open. |
+| M21 | A delivered part on another host | A list of delivered paths kept in the project folder, so that a path listed there counts as server-created on any host. Open. |
 | M22 | The desktop on a remote host | No automatic logon: the user signs in and leaves the session connected while the client works. |
 | M23 | A new part's origin | At the part's centre: the base sketch is a centre rectangle or a circle on the origin. A corner origin only where a mounting corner is the functional datum. |
 | M24 | Names on parts the client builds | Purpose names stay, so that the client and the equations edit by name. On a part the server did not create, R6 and R14 report one INFO count line instead of a NOTE per name. |
@@ -832,9 +829,9 @@ Each row is a decision the owner took or a default that holds until the owner sa
 | A file saved in a newer release is opened on a host with an older one | `sw_status` prints the revision; a second host starts at the first host's release (V2) |
 | A host without a GPU: software OpenGL makes renders slow or blank | P61 to P66 measure first; time budgets are recorded per host |
 | A remote desktop session is disconnected, minimised or locked while the client works | M22; a capture failure says the desktop is not available (V2) |
-| The server runs elevated or as another user and finds no SOLIDWORKS or no share | One user (M18); only `register-host.ps1` runs elevated; `sw_status` and deliver name the cause (V1) |
+| The server runs elevated or as another user and finds no SOLIDWORKS | One user (M18); only `register-host.ps1` runs elevated; `sw_status` and deliver name the cause (V1) |
 | Two SOLIDWORKS trees after an upgrade, and the build takes the older interop | `build.ps1` takes the newest and prints it (V1) |
-| The share does not answer, and every `sw_status` waits on it | The reachability check gives up after 2 s (V1) |
+| A network project folder does not answer, and every `sw_status` waits on it | The reachability check gives up after 2 s (V1) |
 | An HTTP port open to a network | A bearer key, a firewall rule for named addresses only, no requests with an `Origin` header (V1); Z15 |
 | A long test session exhausts memory | `drive.py` stops at a committed-memory threshold; restart SOLIDWORKS between long sessions (`README.md`, Tests) |
 

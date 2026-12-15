@@ -189,7 +189,7 @@ namespace SwMcp
         // render: "changed" (default, also true) gives one image of the changed area; false gives none (DESIGN M8).
         // render "changed": the picture zooms to the changed area rather than the whole part (sw_exec).
         // "EditRebuild3 returned false." is worth a line only when the rebuild left a problem that was not there before: a part that
-        // already carries a warning returns false on every rebuild (reported from the Presence Pro corner mount, 2026-12-14).
+        // already carries a warning returns false on every rebuild (seen 2026-12-14).
         public static string RebuildNote(bool ok, Snap before, Snap after)
         {
             if (ok || after == null) return "";

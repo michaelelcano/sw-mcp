@@ -127,13 +127,12 @@ made; if the script has activated another document, they refuse and change nothi
    Run them after Close: mates place parts, they do not stop one passing through another. sw_guide checks has the details.
 
 9. Save and deliver. sw_session save_as (or save) writes the assembly file only; its parts keep their own files and are saved on
-   their own. sw_session {"action": "deliver", "path": "<share folder>\\"} copies the assembly with the parts this server made into
-   that folder on the engineering share by Pack and Go, saving the server's parts that changed first (the links LinkAll made), and
+   their own. sw_session {"action": "deliver", "path": "{projects}<project>\\"} copies the assembly with the parts this server made into
+   that project's folder inside the project folder by Pack and Go, saving the server's parts that changed first (the links LinkAll made), and
    opens the delivered copy read-only to check every component found its file. It refuses an assembly that uses a file the user
    made, naming it. Delivering again into the same folder needs overwrite true, and is refused for any file there that changed
-   on the share since this server delivered it (the user edited it: deliver to a new folder). Files that appear in the folder
-   beside the listed ones are reported, not claimed. A large assembly takes longer: pass timeout_s (default 240). With no share
-   configured (share_root in sw-mcp.json), deliver is refused and nothing is written.
+   in the project folder since this server delivered it (the user edited it: deliver to a new folder). Files that appear in the folder
+   beside the listed ones are reported, not claimed. A large assembly takes longer: pass timeout_s (default 240).
 
 10. A worked example: a 60 x 40 x 6 plate with a 6.2 hole, and a 6 x 20 pin standing in the hole 2 mm above the plate's top plane.
     In the plate (a part script, then save_as plate.SLDPRT):

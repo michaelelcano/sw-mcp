@@ -230,7 +230,7 @@ STEPS = [
     ("expect_images", 0),
     ("capture", ("volB", r"^Now: 1 solid bodies, volume ([0-9.]+) mm3")),
     ("server", "A"),
-    # the first call after his change: restore refuses to throw his work away
+    # the first call after the user's change: restore refuses to throw the user's work away
     ("sw_session", {"action": "restore", "name": "{cp2}"}),
     ("expect_error", True),
     ("expect", "REFUSED: t17_bracket"),

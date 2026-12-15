@@ -60,7 +60,7 @@ namespace SwMcp
             public static string Key(string s)
             {
                 s = (s ?? "").Trim();
-                if (IsPath(s)) { try { s = Path.GetFullPath(s); } catch { } if (s.IndexOf('~') >= 0) s = LongPath(s); s = HostConfig.Canonical(s); } // one key for every spelling of the share (4.14)
+                if (IsPath(s)) { try { s = Path.GetFullPath(s); } catch { } if (s.IndexOf('~') >= 0) s = LongPath(s); } // one key for every spelling of the project root (4.14)
                 return s.ToLowerInvariant();
             }
             static string Entry(string s) { string k = Key(s); return IsPath(k) ? k : "#" + Sw.Pid + "|" + k; }
@@ -85,7 +85,7 @@ namespace SwMcp
 
         // Review 2026-12-12 (finding 3): the stamp (FileStamp: write time and length) of each file deliver wrote, by CreatedSet key, kept in
         // delivered.txt beside created.txt so every server process sees it. A delivered file whose stamp no longer matches was changed on
-        // the share after this server delivered it, so it is the user's edit now: deliver and save_as do not write over it. This server's
+        // the project folder after this server delivered it, so it is the user's edit now: deliver and save_as do not write over it. This server's
         // own later saves of the file keep the stamp in step (Changes.Save, for a file that matched when the call began; save_as here).
         // A server that writes no snapshots (SWMCP_TRACK=read, the "as user" server of the tests) records none, so its saves count as
         // the user's; with SWMCP_TRACK=off nothing keeps the stamp in step. Lines are appended and the last one for a file wins; the file
@@ -558,20 +558,21 @@ namespace SwMcp
             return t;
         }
 
-        // The engineering share as this host sees it; "" when none is configured, and deliver refuses (docs/DESIGN.md 4.14, Z14).
-        static string ShareRoot { get { return HostConfig.ShareRoot; } }
+        // The project folder as this host sees it (project_root; default Documents\sw-mcp-projects): docs/DESIGN.md 4.14, Z14.
+        static string ProjectRoot { get { return HostConfig.ProjectRoot; } }
 
         // Issue 16: the folders of dir that do not exist yet, outermost first, added to missing (nothing is created here). Each must be
-        // inside the engineering share, never the share root itself, or (workOk) inside the work folder; else the refusal.
+        // inside the project folder, below its root (the root itself is made only when it is the default one, by ProjectRootReady),
+        // or (workOk) inside the work folder; else the refusal.
         public static string MissingFolders(string dir, bool workOk, List<string> missing)
         {
             for (string f = dir; !string.IsNullOrEmpty(f) && !Directory.Exists(f); f = Path.GetDirectoryName(f))
             {
-                string rel = HostConfig.ShareRelative(f);
-                if (rel == "") return "The share root " + HostConfig.ShareRoot + " itself is not there, and this server never creates it.";
+                string rel = HostConfig.ProjectRelative(f);
+                if (rel == "") { string why = HostConfig.ProjectRootReady(); if (why != null) return why + "."; break; }
                 // The work folder itself counts as inside it: on a fresh VM nothing else makes it before the first render (review 2026-12-12).
                 if (rel == null && !(workOk && (InWorkDir(f) || CreatedSet.Key(f).TrimEnd('\\') == CreatedSet.Key(WorkDir).TrimEnd('\\'))))
-                    return "Folder does not exist: " + f + ". This server creates folders only inside " + (HostConfig.HasShare ? "the engineering share " + HostConfig.ShareRoot + (workOk ? " or the work folder " + WorkDir : "") : "the work folder " + WorkDir + " (no engineering share is configured)") + ".";
+                    return "Folder does not exist: " + f + ". This server creates folders only inside the project folder " + HostConfig.ProjectRoot + (workOk ? " or the work folder " + WorkDir : "") + ".";
                 missing.Insert(0, f);
             }
             return null;
@@ -589,19 +590,18 @@ namespace SwMcp
             return made.Count == 1 ? " The folder " + made[0] + " was created." : " The folders " + string.Join(", ", made.ToArray()) + " were created.";
         }
 
-        // Review 2026-12-12 (finding 1): deliver writes into a folder below the share root, never at the root itself.
-        static string ShareRootRefusal { get { return "deliver writes into a project folder on the engineering share, such as " + ShareRoot + "projects\\<name>\\, never at the share root itself. Nothing was copied."; } }
-        // The refusal for a file this server delivered that changed on the share since (Delivered); then what to do instead.
+        // Review 2026-12-12 (finding 1): deliver writes into a project's own folder below the project root, never at the root itself.
+        static string ProjectRootRefusal { get { return "deliver writes into a project's own folder inside the project folder, such as " + ProjectRoot + "<project>\\, never at its root " + ProjectRoot + " itself. Nothing was copied."; } }
+        // The refusal for a file this server delivered that changed in the project folder since (Delivered); then what to do instead.
         static string ChangedRefusal(string path, string instead) { return "REFUSED: " + path + " was changed after this server delivered it, so it is the user's edit now; " + instead; }
 
-        // deliver (G3): saves a part this server built, copies it to the engineering share, records the copy as the server's (so
+        // deliver (G3): saves a part this server built, copies it into the project folder, records the copy as the server's (so
         // open, save and edits treat it as server-made), and opens the copy in place of the work copy: from then on the delivered
         // file is the master (4.10) and the copy in sw-mcp-work is not edited again.
-        //   path: a full path under the share root, a folder (ending in \, or existing) or the file to write; name: the document (default active);
+        //   path: a full path under the project root, a folder (ending in \, or existing) or the file to write; name: the document (default active);
         //   overwrite: replace a file this server delivered before; reopen (default true): close the work copy, open the delivered file.
         static ToolResult Deliver(ISldWorks app, Dictionary<string, object> a)
         {
-            if (!HostConfig.HasShare) return ToolResult.Error(HostConfig.NoShareRefusal("deliver"));   // Z14: before anything, parts and assemblies alike
             string ferr; IModelDoc2 doc = Find(app, A.S(a, "name", ""), out ferr); if (doc == null) return ToolResult.Error(ferr);
             string title = doc.GetTitle(), src = doc.GetPathName(); int type = doc.GetType();
             if (type == 2) return DeliverAssembly(app, a, doc);
@@ -610,12 +610,13 @@ namespace SwMcp
             if (SwLib.Vendor.IsVendorDoc(doc)) return ToolResult.Error("REFUSED: " + title + " is a vendor part (by its folder or its PartNo and Vendor properties); vendor files are never delivered or copied (DESIGN Y1). Whoever needs it gets it from its vendor by part number. Nothing was copied.");
             if (!IsCreated(doc)) return ToolResult.Error("REFUSED: " + src + " was not created by this server; deliver copies parts this server built. Nothing was copied.");
             string arg = A.S(a, "path", "").Trim();
-            if (arg == "" || !Path.IsPathRooted(arg)) return ToolResult.Error("deliver needs path: a full path on the engineering share " + ShareRoot + ", a folder ending in \\ or the file to write, such as " + ShareRoot + "projects\\bracket\\bracket.SLDPRT. Nothing was copied.");
+            if (arg == "" || !Path.IsPathRooted(arg)) return ToolResult.Error("deliver needs path: a full path in the project folder " + ProjectRoot + ", a folder ending in \\ or the file to write, such as " + ProjectRoot + "bracket\\bracket.SLDPRT. Nothing was copied.");
             string dest = arg.EndsWith("\\") || arg.EndsWith("/") || Directory.Exists(arg) ? Path.Combine(arg, Path.GetFileName(src)) : arg;
-            try { dest = HostConfig.Canonical(Path.GetFullPath(dest)); } catch (Exception e) { return ToolResult.Error("path " + arg + " is not a usable path (" + e.Message + "). Nothing was copied."); }
-            if (HostConfig.ShareRelative(dest) == null) return ToolResult.Error("deliver writes only to the engineering share " + HostConfig.ShareWithMac + ", not " + dest + ". Nothing was copied.");
-            if (HostConfig.ShareRelative(Path.GetDirectoryName(dest)) == "") return ToolResult.Error(ShareRootRefusal);   // review 2026-12-12
-            if (!HostConfig.ShareReachable()) return ToolResult.Error("the engineering share " + ShareRoot + " is not reachable from this server: it is not mapped for this Windows user, or the server runs elevated and the drive was mapped without elevation. Nothing was copied.");
+            try { dest = Path.GetFullPath(dest); } catch (Exception e) { return ToolResult.Error("path " + arg + " is not a usable path (" + e.Message + "). Nothing was copied."); }
+            if (HostConfig.ProjectRelative(dest) == null) return ToolResult.Error("deliver writes only into the project folder " + HostConfig.ProjectRoot + ", not " + dest + ". Nothing was copied.");
+            if (HostConfig.ProjectRelative(Path.GetDirectoryName(dest)) == "") return ToolResult.Error(ProjectRootRefusal);   // review 2026-12-12
+            string notReady = HostConfig.ProjectRootReady();
+            if (notReady != null) return ToolResult.Error(notReady + ". Nothing was copied.");
             if (!string.Equals(Path.GetExtension(dest), ".sldprt", StringComparison.OrdinalIgnoreCase)) return ToolResult.Error("the delivered file must be a .SLDPRT, not " + Path.GetFileName(dest) + ". Nothing was copied.");
             string key = CreatedSet.Key(dest);
             if (key == CreatedSet.Key(src)) return ToolResult.Error(title + " is already " + dest + ". Nothing was copied.");
@@ -693,7 +694,7 @@ namespace SwMcp
             StringBuilder sb = new StringBuilder();
             sb.Append("Delivered " + title + " to " + dest + " (" + size + " bytes, " + how + (existed ? ", replacing the earlier delivery" : "") + (madeDirs.Count > 0 ? "; " + (madeDirs.Count == 1 ? "folder" : "folders") + " created: " + string.Join(", ", madeDirs.ToArray()) : "") +
                 (notes.Count > 0 ? "; " + string.Join("; ", notes.ToArray()) : "") + ").\n");
-            sb.Append("File to open: " + dest + HostConfig.MacNote(dest) + ".\n");
+            sb.Append("File to open: " + dest + ".\n");
             if (!reopen) { sb.Append("The work copy " + src + " stays open (reopen false): edits to it from now on are not in the delivered file."); return new ToolResult().Text(sb.ToString()); }
 
             app.CloseDoc(src);   // by path: another open document may share the title (a delivered copy, 2026-12-12)
@@ -715,22 +716,22 @@ namespace SwMcp
             int e2 = Activate(app, nd.GetTitle()); Settle(nd, 750, true);
             bool ro = false; try { ro = nd.IsOpenedReadOnly(); } catch { }
             Snap s = Measure.Take(nd);
-            sb.Append("The work copy " + src + " was closed; the delivered file is open as " + nd.GetTitle() + (ro ? " READ-ONLY (unexpected: check the share's permissions)" : "") + ActivateNote(e2) +
+            sb.Append("The work copy " + src + " was closed; the delivered file is open as " + nd.GetTitle() + (ro ? " READ-ONLY (unexpected: check the project folder's permissions)" : "") + ActivateNote(e2) +
                 " and is the master now: edit it, not the work copy. Rebuild problems: " + (s.Problems.Count == 0 ? "none" : string.Join("; ", s.Problems.ToArray())) + ".");
             ToolResult res = new ToolResult().Text(sb.ToString()); res.IsError = ro; return res;
         }
 
         // X6 (P74): deliver of an assembly this server built. Pack and Go (IModelDocExtension.GetPackAndGo, the class type PackAndGo,
-        // SavePackAndGo) writes the assembly and every document it lists into one folder on the share (FlattenToSingleFolder, SetSaveToName),
+        // SavePackAndGo) writes the assembly and every document it lists into one folder in the project folder (FlattenToSingleFolder, SetSaveToName),
         // the copies referencing each other there; the work files are not touched (P74). Pack and Go writes every document it lists and
         // this server does not make it leave one out, so an assembly that uses a file this server did not create is refused with the list:
-        // a user's file is never copied, and nothing is written over a file this server did not deliver or one changed on the share since
-        // it delivered it (Delivered). Every file written is recorded as this server's, stamped, and listed with its Mac path; a file Pack
+        // a user's file is never copied, and nothing is written over a file this server did not deliver or one changed in the project folder since
+        // it delivered it (Delivered). Every file written is recorded as this server's, stamped, and listed; a file Pack
         // and Go writes beyond its list is found by the folder's listing before and after. Then the read-back: SOLIDWORKS opens one
         // document per file name and the delivered files keep the work files' names, so the work assembly is closed (its components
         // unload with it), the delivered one is opened read-only and silently, its components counted against the work assembly's and
         // each one's file checked to be in the delivery folder and not suppressed (a reference SOLIDWORKS cannot find opens suppressed),
-        // its linked equation file checked to be on the share, it is closed again, and the work assembly is opened again: unlike a
+        // its linked equation file checked to be in the project folder, it is closed again, and the work assembly is opened again: unlike a
         // delivered part, it stays the copy this server edits. reopen false skips the read-back.
         static ToolResult DeliverAssembly(ISldWorks app, Dictionary<string, object> a, IModelDoc2 doc)
         {
@@ -740,7 +741,7 @@ namespace SwMcp
             if (!IsCreated(doc)) return ToolResult.Error("REFUSED: " + src + " was not created by this server; deliver copies assemblies this server built. Nothing was copied.");
             string arg = A.S(a, "path", "").Trim().Trim('"').Trim();
             if (arg == "" || !Path.IsPathRooted(arg))
-                return ToolResult.Error("deliver of an assembly needs path: a folder on the engineering share " + ShareRoot + ", ending in \\, such as " + ShareRoot + "projects\\camera\\; Pack and Go writes the assembly and its parts into it. Nothing was copied.");
+                return ToolResult.Error("deliver of an assembly needs path: a folder in the project folder " + ProjectRoot + ", ending in \\, such as " + ProjectRoot + "camera\\; Pack and Go writes the assembly and its parts into it. Nothing was copied.");
             string dir;
             try
             {
@@ -754,13 +755,14 @@ namespace SwMcp
                             ". Give the folder (ending in \\), or save_as the work assembly under the name wanted first. Nothing was copied.");
                     dir = Path.GetDirectoryName(arg);
                 }
-                dir = HostConfig.Canonical(Path.GetFullPath(dir));
+                dir = Path.GetFullPath(dir);
                 while (dir.Length > 3 && (dir.EndsWith("\\") || dir.EndsWith("/"))) dir = dir.Substring(0, dir.Length - 1);
             }
             catch (Exception e) { return ToolResult.Error("path " + arg + " is not a usable path (" + e.Message + "). Nothing was copied."); }
-            if (HostConfig.ShareRelative(Path.Combine(dir, "x")) == null) return ToolResult.Error("deliver writes only to the engineering share " + HostConfig.ShareWithMac + ", not " + dir + ". Nothing was copied.");
-            if (HostConfig.ShareRelative(dir) == "") return ToolResult.Error(ShareRootRefusal);   // dir is the drive root when the trim above stops at three characters
-            if (!HostConfig.ShareReachable()) return ToolResult.Error("the engineering share " + ShareRoot + " is not reachable from this server: it is not mapped for this Windows user, or the server runs elevated and the drive was mapped without elevation. Nothing was copied.");
+            if (HostConfig.ProjectRelative(Path.Combine(dir, "x")) == null) return ToolResult.Error("deliver writes only into the project folder " + HostConfig.ProjectRoot + ", not " + dir + ". Nothing was copied.");
+            if (HostConfig.ProjectRelative(dir) == "") return ToolResult.Error(ProjectRootRefusal);   // dir is the drive root when the trim above stops at three characters
+            string notReadyA = HostConfig.ProjectRootReady();
+            if (notReadyA != null) return ToolResult.Error(notReadyA + ". Nothing was copied.");
             List<string> toMake = new List<string>();
             string folderBad = MissingFolders(dir, false, toMake);
             if (folderBad != null) return ToolResult.Error(folderBad + " Nothing was copied.");
@@ -837,7 +839,7 @@ namespace SwMcp
                     "), so nothing was delivered. Nothing was copied" + (notes.Count > 0 ? " (" + string.Join("; ", notes.ToArray()) + ")" : "") + ". Call deliver again.");
 
             // Pack and Go into the folder. What was written is read from the folder itself (each destination's stamp before and after;
-            // the share's clock may differ from this machine's), with SavePackAndGo's statuses (0 = written, P74) for the reasons.
+            // the project folder's clock may differ from this machine's), with SavePackAndGo's statuses (0 = written, P74) for the reasons.
             Dictionary<string, string> before = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (string d in dests) before[d] = FileStamp(d);
             Dictionary<string, string> folderBefore = FolderStamps(dir);   // finding 8: to find a file Pack and Go writes beyond its list
@@ -859,7 +861,7 @@ namespace SwMcp
                 foreach (string d in dests)
                 {
                     if (!File.Exists(d)) continue;
-                    // Checked again here: the saves above take time, and a file changed on the share meanwhile is the user's (review 2026-12-12).
+                    // Checked again here: the saves above take time, and a file changed in the project folder meanwhile is the user's (review 2026-12-12).
                     if (Delivered.Changed(d)) { fail = ChangedRefusal(d, "deliver into another folder") ; break; }
                     string aside = d + tag;
                     try { File.Move(d, aside); asides.Add(new KeyValuePair<string, string>(d, aside)); asideKeys.Add(CreatedSet.Key(aside)); }
@@ -912,7 +914,7 @@ namespace SwMcp
             }
             // Finding 8: files that changed in the folder beyond the documents Pack and Go listed (none in P74; an equation file or another
             // reference could be). Which ones cannot be known before the write, and a file new in the folder may be the user's, saved there
-            // from the Mac while Pack and Go ran: so none is recorded as the server's (verify 2026-12-12), only listed. One that was there
+            // by someone else while Pack and Go ran: so none is recorded as the server's (verify 2026-12-12), only listed. One that was there
             // and changed was written over: the server's own file when it is in Created and was as this server left it (its stamp is kept),
             // else the user's, which is said (tell the user). With no listing before or after, nothing is classed, and that is said.
             HashSet<string> listedKeys = new HashSet<string>(); foreach (string d in dests) listedKeys.Add(CreatedSet.Key(d));
@@ -929,12 +931,12 @@ namespace SwMcp
                 // taken as the server's (review 2026-12-12), only said.
                 extraUser.Add(kv.Key);
             }
-            if (extraUser.Count > 0) notes.Add("FILE ON THE SHARE CHANGED: " + string.Join("; ", extraUser.ToArray()) + (extraUser.Count == 1 ? " was" : " were") +
+            if (extraUser.Count > 0) notes.Add("FILE IN THE PROJECT FOLDER CHANGED: " + string.Join("; ", extraUser.ToArray()) + (extraUser.Count == 1 ? " was" : " were") +
                 " in the folder before and changed while Pack and Go ran, not by it (Pack and Go does not write over a file); tell the user");
             // D5b, as part deliver does: each delivered part's snapshot under its delivered path, read from the open work part, so the
             // user's first edits to the delivered file are reported. Read under CommandInProgress (as Changes reads); a failure is logged.
             // A deep read takes seconds on a large part (P37), so none is started once half the call's time limit is gone: the rest are
-            // named; a change to them on the share is still caught by deliver's stamp check (Delivered).
+            // named; a change to them in the project folder is still caught by deliver's stamp check (Delivered).
             List<string> noSnap = new List<string>();
             if (written.Count > 0 && Changes.Writes)
             {
@@ -960,11 +962,11 @@ namespace SwMcp
             StringBuilder sb = new StringBuilder();
             sb.Append((written.Count > 0 ? "Delivered " + title + " by Pack and Go to " + dir : "NOT DELIVERED: " + title) + " (" + written.Count + " of " + dests.Count + " files written" +
                 (madeDirs.Count > 0 ? "; " + (madeDirs.Count == 1 ? "folder" : "folders") + " created: " + string.Join(", ", madeDirs.ToArray()) : "") + (notes.Count > 0 ? "; " + string.Join("; ", notes.ToArray()) : "") + ")" + (written.Count > 0 ? ":" : ".") + "\n");
-            foreach (string w in written) sb.Append("  " + w + HostConfig.MacNote(w) + "\n");
+            foreach (string w in written) sb.Append("  " + w + "\n");
             if (extraWritten.Count > 0)
             {
                 sb.Append("Files new in the folder after Pack and Go, beyond the documents it listed (not recorded as this server's: one may be the user's, saved there meanwhile):\n");
-                foreach (string w in extraWritten) sb.Append("  " + w + HostConfig.MacNote(w) + "\n");
+                foreach (string w in extraWritten) sb.Append("  " + w + "\n");
             }
             if (fail != null || notWritten.Count > 0 || extraUser.Count > 0)
             {
@@ -972,7 +974,7 @@ namespace SwMcp
                 ToolResult bad = new ToolResult().Text(sb.ToString()); bad.IsError = true; return bad;
             }
             if (destAsm == null) destAsm = Path.Combine(dir, Path.GetFileName(src));
-            sb.Append("File to open: " + destAsm + HostConfig.MacNote(destAsm) + ".\n");
+            sb.Append("File to open: " + destAsm + ".\n");
             if (!A.B(a, "reopen", true)) { sb.Append("The read-back check was skipped (reopen false): open " + destAsm + " to check it. The work assembly " + src + " stays open and is the copy this server edits." + PackFlagNote(packDirtied, src)); return new ToolResult().Text(sb.ToString()); }
 
             // The read-back: the delivered assembly opened read-only, its components counted and checked, closed again. From the close of
@@ -1020,7 +1022,7 @@ namespace SwMcp
                         try { ndPath = nd.GetPathName(); } catch { }
                         int all = 0, sup = 0; List<string> missing = new List<string>(); string dirKey = CreatedSet.Key(dir);
                         // Finding 8: the equation files the delivered documents are linked to (Asm.LinkAll, P75). Pack and Go keeps the work
-                        // copies' link, which may be a file in the work folder on this machine: a link off the share breaks on any other seat.
+                        // copies' link, which may be a file in the work folder on this machine: a link outside the project folder breaks on any other seat.
                         Dictionary<string, List<string>> links = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase); List<string> linkOrder = new List<string>();
                         LinkOf(nd, "the assembly", links, linkOrder);
                         object[] dcs = ((IAssemblyDoc)nd).GetComponents(false) as object[];
@@ -1040,14 +1042,14 @@ namespace SwMcp
                         foreach (string f in linkOrder)
                         {
                             string who = "linked into " + string.Join(", ", links[f].ToArray());
-                            if (HostConfig.ShareRelative(f) == null) missing.Add("the equation file " + f + " (" + who + ") is not on the engineering share, so the link is broken on any other machine: link the work parts to a file in a project folder on the share (Asm.LinkAll with a share path) and deliver again");
+                            if (HostConfig.ProjectRelative(f) == null) missing.Add("the equation file " + f + " (" + who + ") is not in the project folder, so the link is broken on any other machine: link the work parts to a file in the project's folder inside the project folder (Asm.LinkAll with that path) and deliver again");
                             else if (!File.Exists(f)) missing.Add("the equation file " + f + " (" + who + ") is not there");
                             else linkOk.Add(f + " (" + who + ")");
                         }
                         checkBad = missing.Count > 0;
                         check = checkBad ? "CHECK FAILED: the delivered assembly opened read-only (warning " + (Enum.GetName(typeof(swFileLoadWarning_e), owarn) ?? owarn.ToString()) + "), but " + string.Join("; ", missing.ToArray()) + "."
                             : "Check: the delivered assembly opened read-only with " + all + " components, as the work assembly has, each from " + dir + "; none missing" +
-                              (linkOk.Count > 0 ? "; linked equation file" + (linkOk.Count == 1 ? " " : "s ") + string.Join("; ", linkOk.ToArray()) + ", on the share" : "") + ".";
+                              (linkOk.Count > 0 ? "; linked equation file" + (linkOk.Count == 1 ? " " : "s ") + string.Join("; ", linkOk.ToArray()) +  ", in the project folder" : "") + ".";
                     }
                 }
             }
@@ -1147,7 +1149,7 @@ namespace SwMcp
             return r;
         }
 
-        // Files no Pack and Go writes: SOLIDWORKS' lock files (~$), the Mac's Finder files on the share (.DS_Store, ._*) and Explorer's.
+        // Files no Pack and Go writes: SOLIDWORKS' lock files (~$), a Mac's Finder files in the project folder (.DS_Store, ._*) and Explorer's.
         static bool FolderNoise(string name)
         {
             return name.StartsWith("~$", StringComparison.Ordinal) || name.StartsWith(".", StringComparison.Ordinal) ||
@@ -1311,7 +1313,7 @@ namespace SwMcp
                         int want = doc.GetType(), got = DocType(path); if (got != want) return ToolResult.Error("The extension does not match a " + Measure.TypeName(want) + " (use sw_export for STEP, DXF, PDF and the like).");
                         if (SwLib.Vendor.IsVendorFile(path) && !SwLib.Vendor.IsConvertedPath(path))
                             return ToolResult.Error("REFUSED: " + path + " is in the vendor library (" + SwLib.Vendor.Root + "), which this server reads and never writes (DESIGN Y1). A vendor STEP converted to a part goes to " + SwLib.Vendor.ConvertedDir + ". Nothing was written.");
-                        // Missing folders inside the work folder or the engineering share are made, as sw_render save_to makes them
+                        // Missing folders inside the work folder or the project folder are made, as sw_render save_to makes them
                         // (reported 2026-12-14: save_as refused a new project folder in the work folder). Made only once every refusal below has passed.
                         List<string> saveAsDirs = new List<string>(); string saveAsBad = MissingFolders(Path.GetDirectoryName(path), true, saveAsDirs);
                         if (saveAsBad != null) return ToolResult.Error(saveAsBad);
@@ -1320,7 +1322,7 @@ namespace SwMcp
                         bool existed = File.Exists(path);
                         if (existed && !A.B(a, "overwrite", false)) return ToolResult.Error("File exists: " + path + ". Choose another name or pass overwrite true.");
                         if (existed && !Created.Contains(path) && !A.B(a, "user_file_ok", false)) return ToolResult.Error("File exists and was not created by this server: " + path + ". Nothing was written. Choose another name, or pass user_file_ok true only if the user asked for this file to be replaced.");
-                        // a delivered file changed on the share since (Delivered, review 2026-12-12) is the user's edit, as deliver treats it
+                        // a delivered file changed in the project folder since (Delivered, review 2026-12-12) is the user's edit, as deliver treats it
                         if (existed && Delivered.Changed(path) && !A.B(a, "user_file_ok", false)) return ToolResult.Error(ChangedRefusal(path, "choose another name. Nothing was written. Pass user_file_ok true only if the user asked for this file to be replaced."));
                         bool copy = A.B(a, "copy", false);
                         if (!A.B(a, "user_file_ok", false)) { string dr = DirtyUserReferences(app, doc); if (dr != null) return ToolResult.Error(dr); }

@@ -1,4 +1,4 @@
-# P77 (2026-12-12): the library agent's confirmation probes for the food camera fixes (tests/t25_lib_fixes.py covers the same ground
+# P77 (2026-12-12): the library agent's confirmation probes for the camera module fixes (tests/t25_lib_fixes.py covers the same ground
 # as tests). Each block's expectation is in its comment; results go to docs/PROBES.md. Scratch parts only, closed with discard.
 
 # MERGE: Issue 2: does sgMERGEPOINTS merge a circle's centre with a CenterRect centre point, and if not, does the new fallback hold them? Run on a new scratch part.

@@ -9,12 +9,11 @@
 #    (X4), sw_render components (X7), refusals on a part and with the assembly active;
 #  - a second plate fixed at (36, 2, 0) mm: it overlaps the first by 24 x 4 x 40 = 3840 mm3, both holes and the pin outside the overlap
 #    (P73's layout, a plate at (30, y, 0) for 30 x 4 x 40 less two half holes = 4679.2 mm3, also takes half the pin, two pairs);
-#  - deliver (X6): Pack and Go into a new folder on the share, three files each with its Mac path, the read-back check, a second deliver
+#  - deliver (X6): Pack and Go into a new folder in the project folder, three files listed, the read-back check, a second deliver
 #    without overwrite refused, a third with overwrite replacing all three, and a fourth refused once a delivered file's write time
-#    changed on the share (the user's edit, review 2026-12-12); an assembly that uses a file this server did not create (a copy the test makes in %TEMP%) is refused
+#    changed in the project folder (the user's edit, review 2026-12-12); an assembly that uses a file this server did not create (a copy the test makes in %TEMP%) is refused
 #    and nothing is written.
-# Scratch parts and assemblies in <work_dir>\tests, created by this test; the share folder and the %TEMP% copy are removed at the end.
-# With no share configured (share_root), the deliver cases print SKIP: deliver is checked to refuse instead, and the rest runs.
+# Scratch parts and assemblies in <work_dir>\tests, created by this test; the project folder's test folder and the %TEMP% copy are removed at the end.
 # Needs no in-process host: the assembly checks run out of process.
 import ntpath
 import re
@@ -22,7 +21,7 @@ import sys
 import time
 
 from host import work  # work_dir from tests/host.py; the folder is made on Windows only
-import host  # noqa: E402  (the share root, its Mac path and TEMP, tests/host.py)
+import host  # noqa: E402  (the project folder and TEMP, tests/host.py)
 
 OUT = work("tests")
 PLATE = ntpath.join(OUT, "t29_plate.SLDPRT")
@@ -32,10 +31,8 @@ USER_ASM = ntpath.join(OUT, "t29_user_asm.SLDASM")
 USER_PIN = ntpath.join(host.TEMP, "t29_userpin.SLDPRT")   # not made by the server: it stands for the user's own part
 
 STAMP = time.strftime("%Y%m%d-%H%M%S")
-SHARE_OK = host.need_share("t29 deliver by Pack and Go (X6) and the refusal of an assembly with the user's file")
-SHARE_DIR = host.SHARE + "projects\\_sw-mcp-tests\\t29_" + STAMP   # used only when SHARE_OK
-SHARE_MAC = host.SHARE_MAC + "projects/_sw-mcp-tests/t29_" + STAMP + "/"   # used only when host.SHARE_MAC is set
-USER_DIR = SHARE_DIR + "\\user"
+PROJ_DIR = host.PROJECTS + "projects\\_sw-mcp-tests\\t29_" + STAMP
+USER_DIR = PROJ_DIR + "\\user"
 
 # sw_check picks the check with this argument (src/Check.cs). timeout_s is accepted by every tool.
 CHECK_ARG = "action"
@@ -53,15 +50,13 @@ def move(x=0, y=0, z=0):
 
 
 def delivered(name):
-    """A line of deliver's file list: the file on the share and its Mac path when share_on_mac is set (file names in any case)."""
-    mac = r" \(on the Mac: " + re.escape(SHARE_MAC + name) + r"\)" if host.SHARE_MAC else ""
-    return ("expect_re", r"(?im)^  " + re.escape(SHARE_DIR + "\\" + name) + mac + r"$")
+    """A line of deliver's file list: the file in the project folder (file names in any case)."""
+    return ("expect_re", r"(?im)^  " + re.escape(PROJ_DIR + "\\" + name) + r"$")
 
 
 def file_to_open(name):
-    """deliver's line naming the file to open, with its Mac path when share_on_mac is set."""
-    mac = r" \(on the Mac: " + re.escape(SHARE_MAC + name) + r"\)" if host.SHARE_MAC else ""
-    return ("expect_re", r"(?im)^File to open: " + re.escape(SHARE_DIR + "\\" + name) + mac + r"\.$")
+    """deliver's line naming the file to open."""
+    return ("expect_re", r"(?im)^File to open: " + re.escape(PROJ_DIR + "\\" + name) + r"\.$")
 
 
 PLATE_BUILD = r"""
@@ -314,74 +309,64 @@ STEPS = [
 ]
 
 # ---------------------------------------------------------------- X6: deliver by Pack and Go, and an assembly with the user's file
-if SHARE_OK:
-    STEPS += [
-        ("sw_session", {"action": "deliver", "path": SHARE_DIR + "\\other.SLDASM"}),
-        ("expect_error", True),
-        ("expect", "Pack and Go writes every file under its own name, so the delivered assembly is t29_asm"),
-        ("sw_session", {"action": "deliver", "path": SHARE_DIR + "\\"}),
-        ("expect_error", False),
-        ("expect", "Delivered t29_asm"),
-        ("expect", " by Pack and Go to " + SHARE_DIR + " (3 of 3 files written; folder"),
-        delivered("t29_asm.SLDASM"),
-        delivered("t29_plate.SLDPRT"),
-        delivered("t29_pin.SLDPRT"),
-        file_to_open("t29_asm.SLDASM"),
-        ("expect", "Check: the delivered assembly opened read-only with 3 components, as the work assembly has, each from " + SHARE_DIR + "; none missing. It was closed again."),
-        ("expect", "was opened again"),
-        ("run", {"argv": [sys.executable, "-c", "import os, sys; sys.exit(0 if all(os.path.getsize(p) > 1000 for p in sys.argv[1:]) else 1)",
-                          SHARE_DIR + "\\t29_asm.SLDASM", SHARE_DIR + "\\t29_plate.SLDPRT", SHARE_DIR + "\\t29_pin.SLDPRT"], "timeout_s": 30}),
-        ("expect_error", False),
-        ("sw_session", {"action": "deliver", "path": SHARE_DIR + "\\"}),
-        ("expect_error", True),
-        ("expect", "File exists: "),
-        ("expect", "Pass overwrite true to replace the files this server delivered there before"),
-        # deliver again with overwrite, as the result advises after a change: the files are as this server left them, so all are replaced
-        ("sw_session", {"action": "deliver", "path": SHARE_DIR + "\\", "overwrite": True}),
-        ("expect_error", False),
-        ("expect", " by Pack and Go to " + SHARE_DIR + " (3 of 3 files written"),
-        ("expect", "; none missing. It was closed again."),
-        # a delivered file changed on the share since is the user's edit (review 2026-12-12, finding 3): overwrite does not replace it
-        ("run", {"argv": [sys.executable, "-c", "import os, sys, time; t = time.time() + 5; os.utime(sys.argv[1], (t, t))", SHARE_DIR + "\\t29_pin.SLDPRT"], "timeout_s": 30}),
-        ("expect_error", False),
-        ("sw_session", {"action": "deliver", "path": SHARE_DIR + "\\", "overwrite": True}),
-        ("expect_error", True),
-        ("expect_re", r"(?i)" + re.escape(SHARE_DIR + "\\t29_pin.SLDPRT") + r" was changed after this server delivered it, so it is the user's edit now; deliver into another folder\. Nothing was copied\."),
-        ("sw_session", {"action": "close", "name": ASM, "discard": True}),
-        ("expect_error", False),
+STEPS += [
+    ("sw_session", {"action": "deliver", "path": PROJ_DIR + "\\other.SLDASM"}),
+    ("expect_error", True),
+    ("expect", "Pack and Go writes every file under its own name, so the delivered assembly is t29_asm"),
+    ("sw_session", {"action": "deliver", "path": PROJ_DIR + "\\"}),
+    ("expect_error", False),
+    ("expect", "Delivered t29_asm"),
+    ("expect", " by Pack and Go to " + PROJ_DIR + " (3 of 3 files written; folder"),
+    delivered("t29_asm.SLDASM"),
+    delivered("t29_plate.SLDPRT"),
+    delivered("t29_pin.SLDPRT"),
+    file_to_open("t29_asm.SLDASM"),
+    ("expect", "Check: the delivered assembly opened read-only with 3 components, as the work assembly has, each from " + PROJ_DIR + "; none missing. It was closed again."),
+    ("expect", "was opened again"),
+    ("run", {"argv": [sys.executable, "-c", "import os, sys; sys.exit(0 if all(os.path.getsize(p) > 1000 for p in sys.argv[1:]) else 1)",
+                      PROJ_DIR + "\\t29_asm.SLDASM", PROJ_DIR + "\\t29_plate.SLDPRT", PROJ_DIR + "\\t29_pin.SLDPRT"], "timeout_s": 30}),
+    ("expect_error", False),
+    ("sw_session", {"action": "deliver", "path": PROJ_DIR + "\\"}),
+    ("expect_error", True),
+    ("expect", "File exists: "),
+    ("expect", "Pass overwrite true to replace the files this server delivered there before"),
+    # deliver again with overwrite, as the result advises after a change: the files are as this server left them, so all are replaced
+    ("sw_session", {"action": "deliver", "path": PROJ_DIR + "\\", "overwrite": True}),
+    ("expect_error", False),
+    ("expect", " by Pack and Go to " + PROJ_DIR + " (3 of 3 files written"),
+    ("expect", "; none missing. It was closed again."),
+    # a delivered file changed in the project folder since is the user's edit (review 2026-12-12, finding 3): overwrite does not replace it
+    ("run", {"argv": [sys.executable, "-c", "import os, sys, time; t = time.time() + 5; os.utime(sys.argv[1], (t, t))", PROJ_DIR + "\\t29_pin.SLDPRT"], "timeout_s": 30}),
+    ("expect_error", False),
+    ("sw_session", {"action": "deliver", "path": PROJ_DIR + "\\", "overwrite": True}),
+    ("expect_error", True),
+    ("expect_re", r"(?i)" + re.escape(PROJ_DIR + "\\t29_pin.SLDPRT") + r" was changed after this server delivered it, so it is the user's edit now; deliver into another folder\. Nothing was copied\."),
+    ("sw_session", {"action": "close", "name": ASM, "discard": True}),
+    ("expect_error", False),
 
-        # X6: an assembly that uses a file this server did not create
-        ("run", {"argv": [sys.executable, "-c", "import shutil, sys; shutil.copyfile(sys.argv[1], sys.argv[2])", PIN, USER_PIN], "timeout_s": 30}),
-        ("expect_error", False),
-        ("sw_session", {"action": "new", "kind": "assembly"}),
-        ("expect_error", False),
-        ("sw_session", {"action": "save_as", "path": USER_ASM, "overwrite": True}),
-        ("expect_error", False),
-        ("sw_exec", {"code": fill(INSERT_USER), "members": HELPERS, "render": False, "timeout_s": 120}),
-        ("expect_error", False),
-        ("sw_session", {"action": "deliver", "path": USER_DIR + "\\"}),
-        ("expect_error", True),
-        ("expect", "REFUSED: t29_user_asm"),
-        ("expect_re", r"(?i)uses a file this server did not create: .*t29_userpin\.sldprt"),
-        ("expect", "Nothing was copied."),
-        ("run", {"argv": [sys.executable, "-c", "import os, sys; sys.exit(1 if os.path.exists(sys.argv[1]) else 0)", USER_DIR], "timeout_s": 30}),
-        ("expect_error", False),
-        ("sw_session", {"action": "close", "name": USER_ASM, "discard": True}),
-        ("expect_error", False),
-        # clean up the share folder and the %TEMP% copy
-        ("run", {"argv": [sys.executable, "-c", "import os, shutil, sys; shutil.rmtree(sys.argv[1], ignore_errors=True); os.path.exists(sys.argv[2]) and os.remove(sys.argv[2])",
-                          SHARE_DIR, USER_PIN], "timeout_s": 60}),
-        ("expect_error", False),
-    ]
-else:
-    # No share: deliver refuses before anything is saved or written, and the assembly is closed as the share branch closes it.
-    STEPS += [
-        ("sw_session", {"action": "deliver", "path": OUT + "\\"}),
-        ("expect_error", True),
-        ("expect", "deliver" + host.NO_SHARE),
-        ("sw_session", {"action": "close", "name": ASM, "discard": True}),
-        ("expect_error", False),
-    ]
+    # X6: an assembly that uses a file this server did not create
+    ("run", {"argv": [sys.executable, "-c", "import shutil, sys; shutil.copyfile(sys.argv[1], sys.argv[2])", PIN, USER_PIN], "timeout_s": 30}),
+    ("expect_error", False),
+    ("sw_session", {"action": "new", "kind": "assembly"}),
+    ("expect_error", False),
+    ("sw_session", {"action": "save_as", "path": USER_ASM, "overwrite": True}),
+    ("expect_error", False),
+    ("sw_exec", {"code": fill(INSERT_USER), "members": HELPERS, "render": False, "timeout_s": 120}),
+    ("expect_error", False),
+    ("sw_session", {"action": "deliver", "path": USER_DIR + "\\"}),
+    ("expect_error", True),
+    ("expect", "REFUSED: t29_user_asm"),
+    ("expect_re", r"(?i)uses a file this server did not create: .*t29_userpin\.sldprt"),
+    ("expect", "Nothing was copied."),
+    ("run", {"argv": [sys.executable, "-c", "import os, sys; sys.exit(1 if os.path.exists(sys.argv[1]) else 0)", USER_DIR], "timeout_s": 30}),
+    ("expect_error", False),
+    ("sw_session", {"action": "close", "name": USER_ASM, "discard": True}),
+    ("expect_error", False),
+    # clean up the project folder's test folder and the %TEMP% copy
+    ("run", {"argv": [sys.executable, "-c", "import os, shutil, sys; shutil.rmtree(sys.argv[1], ignore_errors=True); os.path.exists(sys.argv[2]) and os.remove(sys.argv[2])",
+                      PROJ_DIR, USER_PIN], "timeout_s": 60}),
+    ("expect_error", False),
+]
 
 # ---------------------------------------------------------------- clean up
 STEPS += [

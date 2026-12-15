@@ -13,7 +13,7 @@
 #     between (Ft.RollTo, Ft.RollToEnd, Exec's rollback check after every script);
 #   - that SkRough.Fingerprint (Track's key) does not change with the rename, the hide, the folder, a rebuild, or a save, close and
 #     reopen: R24's "Unchanged since it was kept" depends on it;
-#   - whether a later sketch on the same plane and a boss built from it leave his sketch alone (fingerprint equal, no children);
+#   - whether a later sketch on the same plane and a boss built from it leave the user's sketch alone (fingerprint equal, no children);
 #   - whether IPartDoc.GetPartBox(true) still counts a hidden sketch that lies outside the body;
 #   - Rough.Keep end to end on a second rough sketch, and its refusal of a sketch a feature uses ('L profile').
 # Scratch part <work_dir>\probes\p35_part.SLDPRT (tests/host.py), new, never the user's; closed at the end discarding changes.
@@ -102,7 +102,7 @@ doc.EditRebuild3();
 print("after a rebuild: fingerprint " + Fp("P35 rough"));
 '''
 
-# A later sketch on the same plane and a boss built from it: his sketch must not change.
+# A later sketch on the same plane and a boss built from it: the user's sketch must not change.
 LATER = r'''
 SkSketch q = Sk.Begin("Front Plane", "P35 boss profile").For(Sk.Use.Boss);
 SkRect b = q.CornerRect(45, 4, 55, 8);

@@ -50,7 +50,7 @@ RECORD_STEP = ("sw_exec", {"code": RECORD})
 
 # Every probe ends with this step: a native fault inside a script skips the script's own finally blocks (p02, 11:59 am PST
 # 2026-12-11), so preferences are put back from a separate call. Only values recorded on this host by RECORD_STEP are put back;
-# with no record no toggle is changed (the Parallels VM's values are never forced onto another install). Toggle 101 cannot be set
+# with no record no toggle is changed (one install's values are never forced onto another install). Toggle 101 cannot be set
 # from a script: sw_exec turns it on around every script and puts back what it found, so a 101 that differs from the record is
 # reported for the user to set by hand. The record is deleted once every value matches it.
 RESTORE = r'''

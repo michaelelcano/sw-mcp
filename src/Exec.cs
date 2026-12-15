@@ -120,11 +120,11 @@ public static class __Script {
         // added, so sw_exec saves the document first and, on failure, closes it without saving and reopens the saved file. Phase 3 adds
         // the tree edits of C11 (Ft.RollTo and RollToEnd move the rollback bar, Ft.MoveAfter reorders, Ft.Folder files existing features:
         // features added above existing ones cannot be taken out by deleting what is new) and A9's Rough.Keep (renames, hides and files
-        // his sketch and writes the part's swmcp_rough property).
+        // the user's sketch and writes the part's swmcp_rough property).
         static readonly Regex EditCalls = new Regex(@"\bSk\s*\.\s*Edit\b|\bFt\s*\.\s*(Edit|Delete|Suppress|SuppressWhen|Unsuppress|RollTo|RollToEnd|MoveAfter|Folder)\b|\bPar\s*\.\s*(Rename|Delete)\b|\bRough\s*\.\s*Keep\b", RegexOptions.CultureInvariant);
         public static string EditCall(string code, string members) { return FirstMatch(EditCalls, code, members); }
 
-        // Automatic dimensioning (R17): nothing in a part comes from it. Claude chooses every relation and named dimension; Close() and
+        // Automatic dimensioning (R17): nothing in a part comes from it. The assistant chooses every relation and named dimension; Close() and
         // s.Missing() list exactly what is still free (DESIGN A8).
         static readonly Regex AutoDimCalls = new Regex(@"\b(FullyDefineSketch|AutoDimension\w*|AutoDefine)\s*\(", RegexOptions.CultureInvariant);
         public static string AutoDimCall(string code, string members) { return FirstMatch(AutoDimCalls, code, members); }
@@ -436,7 +436,7 @@ public static class __Script {
             bool sameDoc = now != null && doc != null && before != null && (object.ReferenceEquals(now, doc) || (now.GetTitle() == before.Title && now.GetPathName() == before.Path));
             // C11: a script that moved the rollback bar (Ft.RollTo, EditRollback) and did not put it back leaves every feature below it
             // out of play, and the next call would build above them. After every script the bar goes back to the end of the tree, in a
-            // part this server created or when the script itself moved the bar; in his own part otherwise it is only reported.
+            // part this server created or when the script itself moved the bar; in the user's own part otherwise it is only reported.
             string rollNote = null;
             if (now != null && now.GetType() == 1)
             {

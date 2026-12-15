@@ -140,7 +140,7 @@ namespace SwMcp
 
         // [x0, y0, z0, x1, y1, z1] in mm of the given solid bodies: the union of each body's six extreme points (exact; DESIGN K2, I2), or of
         // GetBodyBox for a body whose extreme points cannot be read; null when no body gives a box. IPartDoc.GetPartBox is approximate
-        // and counts visible sketches (his rough sketch stays visible until adopted), so Take uses it only when this gives nothing.
+        // and counts visible sketches (the user's rough sketch stays visible until adopted), so Take uses it only when this gives nothing.
         public static double[] BodyBox(object[] solids)
         {
             if (solids == null || solids.Length == 0) return null;

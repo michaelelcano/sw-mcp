@@ -201,7 +201,7 @@ namespace SwMcp
         }
 
         // SLDWORKS processes in this server's own Windows session: the only ones it can attach to, since the Running Object Table is
-        // per session. On a host with one signed-in user (the Parallels VM) that is every SLDWORKS process.
+        // per session. On a host with one signed-in user that is every SLDWORKS process.
         public static int[] RunningPids() { return Pids(true); }
         // SLDWORKS processes in other Windows sessions (another signed-in user, or the console while this server runs over RDP).
         public static int[] OtherSessionPids() { return Pids(false); }
@@ -330,7 +330,7 @@ namespace SwMcp
         {
             int pid = 0; try { if (File.Exists(PidFile)) int.TryParse(File.ReadAllText(PidFile).Trim(), out pid); } catch { } return pid;
         }
-        const string UserRestarts = "\nThis server does not restart SOLIDWORKS: the user starts it again (3DEXPERIENCE sign-in), then call sw_status. Do not use sw_session start for this.";
+        const string UserRestarts = "\nThis server does not restart SOLIDWORKS: the user starts it again, then call sw_status. Do not use sw_session start for this.";
 
         // ------------------------------------------------------------ calls on the COM thread
         // Runs f on the COM thread. If SOLIDWORKS does not answer in time (usually a modal dialog), reports what is blocking and leaves the call pending.

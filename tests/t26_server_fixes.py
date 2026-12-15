@@ -5,21 +5,20 @@
 #  - sw_exec save true saves a part this server created, and refuses a part never saved and a failed script (issue 15);
 #  - a failed script that was rolled back names keep_on_error, splitting the build and the checkpoint (issue 9);
 #  - a call past its timeout_s says it is still running, and sw_status wait_s waits for it and shows its result (issue 8);
-#  - sw_render writes PNG files: by default under <work_dir>\renders, save_to in the work folder or on the engineering share,
-#    with the Mac path and the folders it made; refusals outside both (issue 17);
+#  - sw_render writes PNG files: by default under <work_dir>\renders, save_to in the work folder or the project folder,
+#    with the folders it made; refusals outside both (issue 17);
 #  - sw_check interference of the box with its own STEP export and with the lid part, placed by a transform; touching is not
 #    interference; refusals, an assembly among them (issue 18);
-#  - deliver into a new nested folder on the share creates the folders and lists them (issue 16).
+#  - deliver into a new nested folder in the project folder creates the folders and lists them (issue 16).
 # Needs the in-process host (sw_session load_host) for interference. Scratch parts, STEP and PNG files in <work_dir>\tests and
-# <work_dir>\renders, created by this test; the folders it makes under projects\_sw-mcp-tests on the share are removed at the end.
-# With no share configured (share_root), the save_to and deliver cases on the share print SKIP and the rest runs.
+# <work_dir>\renders, created by this test; the folders it makes under projects\_sw-mcp-tests in the project folder are removed at the end.
 import ntpath
 import re
 import sys
 import time
 
 from host import work  # work_dir from tests/host.py; the folder is made on Windows only
-import host  # noqa: E402  (the share root, its Mac path and TEMP, tests/host.py)
+import host  # noqa: E402  (the project folder and TEMP, tests/host.py)
 
 OUT = work("tests")
 BOX = ntpath.join(OUT, "t26_box.SLDPRT")
@@ -28,17 +27,14 @@ BOX_STEP = ntpath.join(OUT, "t26_box.step")
 PNG_WORK = ntpath.join(OUT, "t26_render.png")
 RENDER_DIR = ntpath.join(OUT, "t26_renders")
 
-# New folders on the share each run, so the folder lists are known. Used only when the share is configured (SHARE_OK).
-SHARE_OK = host.need_share("t26 save_to on the share, deliver into new folders there, and their clean-up")
+# New folders in the project folder each run, so the folder lists are known.
 STAMP = time.strftime("%Y%m%d-%H%M%S")
-SHARE_TESTS = host.SHARE + "projects\\_sw-mcp-tests"
-SHARE_DIR = SHARE_TESTS + "\\t26_" + STAMP
-SHARE_SUB = SHARE_DIR + "\\nested"
-DELIVERED = SHARE_SUB + "\\t26_box.SLDPRT"
-DELIVERED_MAC_NOTE = host.mac_note("projects/_sw-mcp-tests/t26_" + STAMP + "/nested/t26_box.SLDPRT")
-SHARE_RDIR = SHARE_TESTS + "\\t26_" + STAMP + "_renders"
-SHARE_PNG = SHARE_RDIR + "\\pics\\t26_box.png"
-SHARE_PNG_MAC_NOTE = host.mac_note("projects/_sw-mcp-tests/t26_" + STAMP + "_renders/pics/t26_box.png")
+PROJ_TESTS = host.PROJECTS + "projects\\_sw-mcp-tests"
+PROJ_DIR = PROJ_TESTS + "\\t26_" + STAMP
+PROJ_SUB = PROJ_DIR + "\\nested"
+DELIVERED = PROJ_SUB + "\\t26_box.SLDPRT"
+PROJ_RDIR = PROJ_TESTS + "\\t26_" + STAMP + "_renders"
+PROJ_PNG = PROJ_RDIR + "\\pics\\t26_box.png"
 
 # sw_check picks the check with this argument (src/Check.cs). timeout_s is accepted by every tool.
 CHECK_ARG = "action"
@@ -244,24 +240,23 @@ STEPS = [
     ("expect_re", r"t26_box_\d{8}-\d{6}_top\.png\."),
     ("expect_images", 2),
 ]
-if SHARE_OK:
-    STEPS += [
-        ("sw_render", {"views": ["iso"], "save_to": SHARE_PNG}),
-        ("expect_error", False),
-        ("expect", "Image file: " + SHARE_PNG + SHARE_PNG_MAC_NOTE + "."),
-        ("expect", " were created."),
-        ("expect", SHARE_RDIR + "\\pics"),
-        ("sw_render", {"views": ["iso"], "save_to": SHARE_PNG}),
-        ("expect_error", False),
-        ("expect", "Image file: " + SHARE_PNG + (" (on the Mac: " if host.SHARE_MAC else ".")),
-        ("expect_not", "were created"),
-    ]
 STEPS += [
-    # refusals, before anything is rendered (with no share, outside the work folder names share_root)
+    ("sw_render", {"views": ["iso"], "save_to": PROJ_PNG}),
+    ("expect_error", False),
+    ("expect", "Image file: " + PROJ_PNG + "."),
+    ("expect", " were created."),
+    ("expect", PROJ_RDIR + "\\pics"),
+    ("sw_render", {"views": ["iso"], "save_to": PROJ_PNG}),
+    ("expect_error", False),
+    ("expect", "Image file: " + PROJ_PNG + "."),
+    ("expect_not", "were created"),
+]
+STEPS += [
+    # refusals, before anything is rendered
     ("sw_render", {"views": ["iso"], "save_to": ntpath.join(host.TEMP, "t26_outside.png")}),
     ("expect_error", True),
     ("expect", "save_to writes only in the work folder "),
-    ("expect", "Nothing was rendered." if SHARE_OK else "a folder anywhere else" + host.NO_SHARE),
+    ("expect", "Nothing was rendered."),
     ("expect_images", 0),
     ("sw_render", {"views": ["iso"], "save_to": "t26_relative.png"}),
     ("expect_error", True),
@@ -347,26 +342,20 @@ STEPS += [
 ]
 
 # ---------------------------------------------------------------- issue 16: deliver creates the nested folders it needs
-if SHARE_OK:
-    STEPS += [
-        ("sw_session", {"action": "deliver", "path": DELIVERED}),
-        ("expect_error", False),
-        ("expect", "Delivered t26_box"),
-        ("expect", "folders created: "),
-        ("expect", SHARE_DIR + ", " + SHARE_SUB),
-        ("expect", "File to open: " + DELIVERED + DELIVERED_MAC_NOTE + "."),
-        ("sw_session", {"action": "close", "name": DELIVERED, "discard": True}),
-        ("expect_error", False),
-        # clean up the share
-        ("run", {"argv": [sys.executable, "-c", "import shutil, sys; [shutil.rmtree(p, ignore_errors=True) for p in sys.argv[1:]]",
-                          SHARE_DIR, SHARE_RDIR], "timeout_s": 60}),
-        ("expect_error", False),
-    ]
-else:
-    STEPS += [
-        ("sw_session", {"action": "close", "name": BOX, "discard": True}),
-        ("expect_error", False),
-    ]
+STEPS += [
+    ("sw_session", {"action": "deliver", "path": DELIVERED}),
+    ("expect_error", False),
+    ("expect", "Delivered t26_box"),
+    ("expect", "folders created: "),
+    ("expect", PROJ_DIR + ", " + PROJ_SUB),
+    ("expect", "File to open: " + DELIVERED + "."),
+    ("sw_session", {"action": "close", "name": DELIVERED, "discard": True}),
+    ("expect_error", False),
+    # clean up the project folder
+    ("run", {"argv": [sys.executable, "-c", "import shutil, sys; [shutil.rmtree(p, ignore_errors=True) for p in sys.argv[1:]]",
+                      PROJ_DIR, PROJ_RDIR], "timeout_s": 60}),
+    ("expect_error", False),
+]
 
 # ---------------------------------------------------------------- clean up
 STEPS += [

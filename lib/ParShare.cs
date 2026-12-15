@@ -38,8 +38,8 @@ namespace SwLib
         }
 
         // created.txt, the server's record of what it made (src/Session.cs CreatedSet): a lower-case full path a line, or #<SOLIDWORKS
-        // pid>|<lower-case title> for a document never saved. The server reads each path line through CreatedSet.Key, which also maps a
-        // share alias and an 8.3 spelling; here paths are compared as plain full lower-case paths, so a file named by such a spelling
+        // pid>|<lower-case title> for a document never saved. The server reads each path line through CreatedSet.Key, which also maps an
+        // 8.3 spelling; here paths are compared as plain full lower-case paths, so a file named by such a spelling
         // reads as not made by the server and is refused (the safe side).
         static string CreatedFile() { return Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData), "sw-mcp", "created.txt"); }
         static List<string> CreatedLines()
@@ -116,8 +116,8 @@ namespace SwLib
         // made if it does not exist. Variables already in the file keep their place unless named here, which replaces them. A variable
         // that names a dimension is refused (another part does not have it), and so is one that uses a variable neither shared here nor
         // already in the file.
-        // The user's files are read-only (review 2026-12-12: a script could rewrite the user's own equation file, or write at the share's
-        // root). A script cannot see the server's work folder or share root (sw-mcp.json and SWMCP_WORK_DIR are read by sw-mcp.exe, and
+        // The user's files are read-only (review 2026-12-12: a script could rewrite the user's own equation file, or write at the project folder's
+        // root). A script cannot see the server's work folder or project folder (sw-mcp.json and SWMCP_WORK_DIR are read by sw-mcp.exe, and
         // a script may run inside SOLIDWORKS), so Share refuses what it can tell without them: a path at the root of a drive or network
         // share, and an existing file this server did not write (created.txt), wherever it is. A file it makes is recorded in created.txt
         // as the server records its own. sw_parameters share runs its own check (src/Params.cs ShareFileRefusal) and calls ShareChecked.
@@ -169,7 +169,7 @@ namespace SwLib
             try
             {
                 string dir = Path.GetDirectoryName(p);
-                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Ctx.Fail("the folder " + dir + " does not exist; Par.Share makes no folders (sw_parameters share makes project folders on the share or in the work folder)");
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Ctx.Fail("the folder " + dir + " does not exist; Par.Share makes no folders (sw_parameters share makes them in the project folder or the work folder)");
                 File.WriteAllText(p, string.Join("\r\n", lines.ToArray()) + "\r\n");
             }
             catch (Exception e) { Ctx.Fail("could not write " + p + ": " + e.Message); }

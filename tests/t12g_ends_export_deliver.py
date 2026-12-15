@@ -3,8 +3,8 @@
 # plane's own dimension used to be taken for the cut's depth), a second direction (end2), up to next (refused the wrong way, then
 # reverse), up to a plane, up to a vertex, a start offset, a draft, offset from a face, and the end2 refusals; read back with sw_inspect.
 # Part 2, the bracket from t12 started with Part.Start: STL, STEP (re-imported) and 3MF written in 'Print' by default, model
-# coordinates on request, the refusals; then delivered to projects\_sw-mcp-tests on the engineering share (host.SHARE), reopened from
-# there and saved. With no share configured (share_root), deliver is checked to refuse instead, and the delivery cases print SKIP.
+# coordinates on request, the refusals; then delivered to projects\_sw-mcp-tests in the project folder (host.PROJECTS), reopened
+# from there and saved.
 # Scratch parts in <work_dir>\tests, created by this test and closed at the end. Needs the new sw_export
 # coordinate_system and sw_session deliver schema in src/Tools.cs (unknown arguments are refused).
 import math
@@ -19,9 +19,8 @@ STL = os.path.join(OUT, "t12g_bracket.stl")
 STL_MODEL = os.path.join(OUT, "t12g_bracket_model.stl")
 STEP = os.path.join(OUT, "t12g_bracket.step")
 MF3 = os.path.join(OUT, "t12g_bracket.3mf")
-import host  # noqa: E402  (the share root and its Mac path, tests/host.py)
-DELIVERED = host.SHARE + r"projects\_sw-mcp-tests\t12g_bracket.SLDPRT"   # used only when host.HAS_SHARE
-DELIVERED_MAC_NOTE = host.mac_note("projects/_sw-mcp-tests/t12g_bracket.SLDPRT")
+import host  # noqa: E402  (the project folder, tests/host.py)
+DELIVERED = host.PROJECTS + r"projects\_sw-mcp-tests\t12g_bracket.SLDPRT"
 
 
 def n(v):
@@ -289,45 +288,33 @@ STEPS = [
 ]
 
 # ---------------------------------------------------------------- deliver
-if host.need_share("t12g deliver, reopen and save from the share"):
-    STEPS += [
-        ("sw_session", {"action": "deliver", "path": os.path.join(OUT, "t12g_elsewhere.SLDPRT")}),
-        ("expect_error", True),
-        ("expect", "deliver writes only to the engineering share " + host.share_with_mac()),
-        ("sw_session", {"action": "deliver", "path": DELIVERED, "overwrite": True}),
-        ("expect_error", False),
-        ("expect", "Delivered t12g_bracket"),
-        ("expect", "to " + DELIVERED + " ("),
-        ("expect", "File to open: " + DELIVERED + DELIVERED_MAC_NOTE + "."),
-        ("expect", " was closed; the delivered file is open as "),
-        ("expect_not", "READ-ONLY"),
-        ("sw_session", {"action": "list"}),
-        ("expect", ") " + DELIVERED + "\n"),
-        ("expect_not", BRACKET),
-        ("sw_session", {"action": "deliver", "path": DELIVERED, "overwrite": True}),
-        ("expect_error", True),
-        ("expect", " is already " + DELIVERED + ". Nothing was copied."),
-        ("sw_session", {"action": "close", "name": DELIVERED, "discard": True}),
-        ("expect_error", False),
-        # The guard: the delivered file is the server's, so it opens for editing and saves.
-        ("sw_session", {"action": "open", "path": DELIVERED}),
-        ("expect_error", False),
-        ("expect", "Opened"),
-        ("expect_not", "read-only"),
-        ("sw_session", {"action": "save"}),
-        ("expect_not", "was not created by this server"),
-        ("expect", "Saved " + DELIVERED),
-        ("sw_session", {"action": "close", "name": DELIVERED, "discard": True}),
-        ("expect_error", False),
-    ]
-else:
-    # No share: deliver refuses before anything is saved or copied, and the work copy stays the open document.
-    STEPS += [
-        ("sw_session", {"action": "deliver", "path": os.path.join(OUT, "t12g_elsewhere.SLDPRT")}),
-        ("expect_error", True),
-        ("expect", "deliver" + host.NO_SHARE),
-        ("sw_session", {"action": "list"}),
-        ("expect", BRACKET),
-        ("sw_session", {"action": "close", "name": BRACKET, "discard": True}),
-        ("expect_error", False),
-    ]
+STEPS += [
+    ("sw_session", {"action": "deliver", "path": os.path.join(OUT, "t12g_elsewhere.SLDPRT")}),
+    ("expect_error", True),
+    ("expect", "deliver writes only into the project folder " + host.PROJECTS),
+    ("sw_session", {"action": "deliver", "path": DELIVERED, "overwrite": True}),
+    ("expect_error", False),
+    ("expect", "Delivered t12g_bracket"),
+    ("expect", "to " + DELIVERED + " ("),
+    ("expect", "File to open: " + DELIVERED + "."),
+    ("expect", " was closed; the delivered file is open as "),
+    ("expect_not", "READ-ONLY"),
+    ("sw_session", {"action": "list"}),
+    ("expect", ") " + DELIVERED + "\n"),
+    ("expect_not", BRACKET),
+    ("sw_session", {"action": "deliver", "path": DELIVERED, "overwrite": True}),
+    ("expect_error", True),
+    ("expect", " is already " + DELIVERED + ". Nothing was copied."),
+    ("sw_session", {"action": "close", "name": DELIVERED, "discard": True}),
+    ("expect_error", False),
+    # The guard: the delivered file is the server's, so it opens for editing and saves.
+    ("sw_session", {"action": "open", "path": DELIVERED}),
+    ("expect_error", False),
+    ("expect", "Opened"),
+    ("expect_not", "read-only"),
+    ("sw_session", {"action": "save"}),
+    ("expect_not", "was not created by this server"),
+    ("expect", "Saved " + DELIVERED),
+    ("sw_session", {"action": "close", "name": DELIVERED, "discard": True}),
+    ("expect_error", False),
+]

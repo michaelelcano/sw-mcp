@@ -1,4 +1,4 @@
-// Health of a part against the modeling rules (docs/DESIGN.md section 5, E1): what the library enforces when Claude builds, read back
+// Health of a part against the modeling rules (docs/DESIGN.md section 5, E1): what the library enforces when the assistant builds, read back
 // from a saved part, including one the user edited. Read-only: it never selects, opens a sketch or edits anything, so sw-mcp.exe runs it
 // out of process (sw_check health, src/CheckHealth.cs) and a script runs it through Expect.Healthy (lib/Expect.cs). Each finding is
 // ERROR, NOTE or INFO, names the sketch, feature or dimension, and says the fix. The soft sketch notes (R7, R10, R19, R20, R22, R23) are
@@ -440,7 +440,7 @@ namespace SwLib
                     since = now == null ? "" : now == fp.Groups[1].Value ? " Unchanged since it was kept." : " It changed since it was kept (fingerprint now " + now + ").";
                 }
                 if (h.Users.Count > 0)
-                    Add(r, "ERROR", "R24", subj, h.Name, "is a rough sketch kept as drawn (" + kept + ") but " + string.Join(", ", h.Users.Select(u => "'" + u.Name + "'").ToArray()) + (h.Users.Count == 1 ? " is" : " are") + " built from it: a rough sketch is a record of his drawing, not a profile." + since,
+                    Add(r, "ERROR", "R24", subj, h.Name, "is a rough sketch kept as drawn (" + kept + ") but " + string.Join(", ", h.Users.Select(u => "'" + u.Name + "'").ToArray()) + (h.Users.Count == 1 ? " is" : " are") + " built from it: a rough sketch is a record of the user's drawing, not a profile." + since,
                         "draw the profile in a new sketch (Rough.Read(\"" + h.Name + "\"), s.Trace), point the feature at it, or, if the sketch is meant to be a real profile now, delete the property swmcp_rough:" + h.Name + " and define it (R1).");
                 else
                     Add(r, "INFO", "R24", subj, h.Name, "is a rough sketch kept as drawn (" + kept + "); R1, R6, R14 and the sketch notes do not apply to it." + since, null);

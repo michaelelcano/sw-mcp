@@ -1037,7 +1037,7 @@ namespace SwLib
         // Press-brake check for every bend (N5), with the die given in the call (M11: no tooling list is built in): air-bend force by
         // the rule of thumb tons per foot = 575 t^2 / V (t and V in inches, mild steel), the whole bend line against the brake's rating;
         // the die's natural inside radius (about 0.16 V) against the bend's radius; the minimum flange (about 0.7 V, to check against
-        // Langmuir's chart) against the flat's distance from each bend line to the outer edges. dieV 0: "tooling unknown". Returns the
+        // the press brake maker's chart) against the flat's distance from each bend line to the outer edges. dieV 0: "tooling unknown". Returns the
         // number of bends over the rating.
         public static int Brake(double dieV = 0, double ratingT = 0, double ratingLen = 0)
         {
@@ -1056,7 +1056,7 @@ namespace SwLib
                 double flange = Math.Min(b.ToEdgeA, b.ToEdgeB);
                 List<string> notes = new List<string>();
                 if (Math.Abs(b.Radius - natural) > 0.25 * natural) notes.Add("inside r " + Ctx.N(b.Radius) + " mm is not near the die's " + Ctx.N(natural) + " mm: the brake bends the die's radius, not the model's (sm_r about 0.16 V, M10)");
-                if (!double.IsNaN(flange) && flange < minFlange) notes.Add("the shorter side is " + Ctx.N(flange) + " mm from the bend line, under the minimum flange " + Ctx.N(minFlange) + " mm for this die (check Langmuir's chart)");
+                if (!double.IsNaN(flange) && flange < minFlange) notes.Add("the shorter side is " + Ctx.N(flange) + " mm from the bend line, under the minimum flange " + Ctx.N(minFlange) + " mm for this die (check the press brake maker's chart)");
                 Ctx.Print("Bend " + b.Order + " '" + b.Feature + "': " + Ctx.N(b.Angle) + " deg " + b.Direction + ", bend line " + Ctx.N(b.LineLength) + " mm (" + Ctx.N(lenIn) + " in): " + Ctx.N(tons) + " t" +
                     (tooMuch ? ", OVER THE " + Ctx.N(ratingT) + " t RATING" : " of " + Ctx.N(ratingT) + " t") + (tooLong ? ", LONGER THAN THE " + Ctx.N(ratingLen) + " in BED" : "") +
                     (notes.Count > 0 ? "; NOTE: " + string.Join("; ", notes.ToArray()) : "") + ".");

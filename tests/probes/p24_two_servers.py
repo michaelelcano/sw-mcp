@@ -43,7 +43,7 @@ s.Close();
 Ft.Extrude("Block", "Block profile", Ft.Blind("blk_h"));
 """
 
-# What the user would do in SOLIDWORKS, as raw API through the host (no library: the library is Claude's): rename the feature,
+# What the user would do in SOLIDWORKS, as raw API through the host (no library: the library is the assistant's): rename the feature,
 # change the blk_h equation, rebuild. Prints what it saw so the record shows which server's view it was.
 AS_USER = r"""
 IFeature p24f = null;

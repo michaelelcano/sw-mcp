@@ -93,7 +93,7 @@ Ft.Cut("P34 hole", "P34 hole profile", Ft.ThroughAll());
 Ft.LinearPattern("P34 holes", "P34 hole", "-X", 8, 5.0, 6, 6.0, "-Z");
 '''
 
-# SkRough.Read three times on his sketch; the time, the near-edge count and any "not read" lines.
+# SkRough.Read three times on the user's sketch; the time, the near-edge count and any "not read" lines.
 TIMING = r'''
 IFeature f = Feat("{p34_rough}"); if (f == null) Fail("no sketch {p34_rough}");
 int edges = 0; foreach (object o in (object[])((IPartDoc)doc).GetBodies2(0, true)) edges += ((object[])((IBody2)o).GetEdges()).Length;

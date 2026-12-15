@@ -1,21 +1,21 @@
-# P36 (docs/DESIGN.md section 6, Phase 3; 4.11): a sketch the user has open is his.
+# P36 (docs/DESIGN.md section 6, Phase 3; 4.11): a sketch the user has open is the user's.
 # THE USER MUST BE PRESENT at the SOLIDWORKS machine, with every open document saved: SOLIDWORKS 2027 SP0 crashed with an API-opened sketch open
-# between calls, and a sketch opened in the UI is untested. Run it from a terminal on the VM (python tests\drive.py
-# tests\probes\p36_user_sketch.py): each "ask" step prints what to do and waits for his answer; "stop" ends the run, and the run
+# between calls, and a sketch opened in the UI is untested. Run it from a terminal on the SOLIDWORKS machine (python tests\drive.py
+# tests\probes\p36_user_sketch.py): each "ask" step prints what to do and waits for the user's answer; "stop" ends the run, and the run
 # stops at once when there is no terminal.
 # Decides
 #   - what OpenSketch.Of (SketchManager.ActiveSketch), IFeature.GetEditStatus and GetRunningCommandInfo read out of process for a
 #     sketch opened in the UI and for a PropertyManager page: the 4.11 check (UserEdit in src/Program.cs) logs them on each refusal,
 #     and the ("log", n) steps print those lines;
-#   - that every 4.11 refusal fires before anything touches the model: his sketch is still open and unchanged afterwards (he looks;
+#   - that every 4.11 refusal fires before anything touches the model: the user's sketch is still open and unchanged afterwards (the user looks;
 #     the sketch's segments, relations and status are read before and after and compared);
-#   - whether sw_status (it runs Measure.Take on the active part), sw_inspect and sw_render are safe while his sketch is open.
+#   - whether sw_status (it runs Measure.Take on the active part), sw_inspect and sw_render are safe while the user's sketch is open.
 #     Server R is started with SWMCP_ALLOW_WHILE_SKETCH_OPEN=sw_inspect,sw_render, so those two run there; server A refuses them.
 #     If all three are safe, DESIGN 4.11 lets sw_inspect and sw_render join UserEdit.Allowed; if not, they stay refused;
-#   - that an open PropertyManager page (Fillet) is refused the same way, and that a new sketch of his reads UNDER DEFINED in
+#   - that an open PropertyManager page (Fillet) is refused the same way, and that a new sketch of the user's reads UNDER DEFINED in
 #     sw_status.
 # Order: the refusals first (nothing reaches the model), then sw_status, sw_inspect, sw_render, each asked before and checked after.
-# Scratch part <work_dir>\probes\p36_part.SLDPRT (tests/host.py), closed at the end discarding the sketch he draws in it.
+# Scratch part <work_dir>\probes\p36_part.SLDPRT (tests/host.py), closed at the end discarding the sketch the user draws in it.
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import WORK, RESTORE_STEP
@@ -37,7 +37,7 @@ s.Close();
 Ft.Extrude("Base", "Base profile", Ft.Blind("plate_t"));
 """
 
-# 'Base profile' read without opening it: segments, points, relations, status. Run before he opens it and after he exits it.
+# 'Base profile' read without opening it: segments, points, relations, status. Run before the user opens it and after the user exits it.
 SKETCH = r"""
 IFeature p36f = null;
 for (IFeature p36x = doc.FirstFeature() as IFeature; p36x != null; p36x = p36x.GetNextFeature() as IFeature) if (p36x.Name == "Base profile") p36f = p36x;
@@ -63,10 +63,10 @@ def runs(tool, args):
 
 
 STEPS = [
-    ("note", "P36 needs the user at the VM. Each >>> USER step waits for him; answer stop to end the run."),
+    ("note", "P36 needs the user at the SOLIDWORKS machine. Each >>> USER step waits for them; answer stop to end the run."),
     ("ask", "Save every document of yours that is open in SOLIDWORKS (File > Save All) and close what you do not need. Press Enter when done."),
 
-    # ---------------------------------------------------------------- server A builds the scratch part; nothing of his is opened
+    # ---------------------------------------------------------------- server A builds the scratch part; nothing of the user's is opened
     ("sw_session", {"action": "close", "name": PART, "discard": True}),
     ("sw_status", {}),
     ("sw_session", {"action": "new", "kind": "part"}),
@@ -81,12 +81,12 @@ STEPS = [
     ("capture", ("p36_sk", r"^BASE PROFILE: (.*)$")),
     ("expect", "ACTIVE SKETCH: none"),
 
-    # ---------------------------------------------------------------- he opens the sketch
+    # ---------------------------------------------------------------- the user opens the sketch
     ("ask", "In SOLIDWORKS, in p36_part's FeatureManager tree, expand 'Base', right-click 'Base profile' and choose Edit Sketch. "
             "Leave the sketch open and touch nothing else until asked. Press Enter when the sketch is open."),
 
     # Server A: every tool but sw_status and sw_dialog refuses, before anything runs (sw_guide and sw_api_docs read no model).
-    ("note", "Refusals on server A. Each must say REFUSED and run nothing; none may change his open sketch."),
+    ("note", "Refusals on server A. Each must say REFUSED and run nothing; none may change the user's open sketch."),
 ] + refused("sw_exec", {"code": 'print("this must not run");'}) + [
     ("expect", "Nothing was run."),
 ] + refused("sw_set_dimensions", {"values": {"plate_w@Base profile": 70}}) \
@@ -110,7 +110,7 @@ STEPS = [
     ("ask", "Look without clicking: is 'Base profile' still open for editing, unchanged (same lines, same dimensions)? "
             "Enter = yes; anything else: type what changed (stop ends the run)."),
 
-    # ---------------------------------------------------------------- sw_status with his sketch open
+    # ---------------------------------------------------------------- sw_status with the user's sketch open
     ("ask", "Next is sw_status, which reads the open documents and the active part's volume and box (Measure.Take) while your sketch "
             "is open. Untested with a sketch opened in the UI. Everything of yours saved? Enter to run it; stop to end here."),
     ("sw_status", {}),
@@ -119,7 +119,7 @@ STEPS = [
 
     # ---------------------------------------------------------------- server R: the two read tools DESIGN 4.11 may allow
     ("server", "R", {"env": {"SWMCP_ALLOW_WHILE_SKETCH_OPEN": "sw_inspect,sw_render"}}),
-    ("note", "Server R lets sw_inspect and sw_render run while a sketch is open (test only). Does reading the model disturb his sketch?"),
+    ("note", "Server R lets sw_inspect and sw_render run while a sketch is open (test only). Does reading the model disturb the user's sketch?"),
     ("ask", "Next: sw_inspect (summary, features, the sketch section of 'Base profile') with your sketch open. Enter to run; stop to end."),
     ("sw_inspect", {"sections": ["summary", "features"]}),
     ("expect_not", "REFUSED: sketch"),
@@ -135,7 +135,7 @@ STEPS = [
     ("ask", "Did SOLIDWORKS stay up, and is the sketch still open and unchanged? Enter = yes; or type what happened."),
     ("log", 20),
 
-    # ---------------------------------------------------------------- a PropertyManager page of his
+    # ---------------------------------------------------------------- a PropertyManager page of the user's
     ("server", "A"),
     ("ask", "Exit the sketch now (Exit Sketch, top right of the graphics area), without changing it. Then start a Fillet (Insert > "
             "Features > Fillet/Round) and leave its PropertyManager page open with nothing selected. Enter when the Fillet page is open."),
@@ -149,7 +149,7 @@ STEPS = [
     ("log", 10),
     ("ask", "Cancel the Fillet (the red X in its PropertyManager page). Enter when it is closed."),
 
-    # ---------------------------------------------------------------- a new sketch of his
+    # ---------------------------------------------------------------- a new sketch of the user's
     ("ask", "Now a sketch of your own: click Front Plane in p36_part's tree, start a Sketch, draw one line anywhere, and leave the "
             "sketch open. Enter when it is open."),
     ("sw_status", {}),

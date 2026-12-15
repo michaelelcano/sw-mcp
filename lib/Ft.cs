@@ -72,7 +72,7 @@ namespace SwLib
             if (f == null && n != null) f = Sk.Feature(doc, n);
             if (f == null) Ctx.Fail("sketch " + (n ?? "(null)") + " not found");
             string t = f.GetTypeName2(); if (t != "ProfileFeature") Ctx.Fail("'" + f.Name + "' is a " + t + ", not a sketch");
-            // R24 / A9: a sketch kept as drawn (Rough.Keep) is never built from; its drawing stays exactly as he left it.
+            // R24 / A9: a sketch kept as drawn (Rough.Keep) is never built from; its drawing stays exactly as the user left it.
             string kept = RoughProp(doc, f.Name);
             if (kept != null) Ctx.Fail("'" + f.Name + "' is a rough sketch kept as drawn (R24: " + kept + "); no feature is built from it. Draw the profile in a new sketch (Rough.Read(\"" + f.Name + "\"), then s.Trace) and build from that.");
             return f;

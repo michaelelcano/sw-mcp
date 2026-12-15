@@ -1,5 +1,5 @@
 # T6 iteration loop (docs/DESIGN.md section 8, Phase 3; FR2 and FR3; 4.10, K1, K2, K3, D4, D5a). The bracket brief is built once,
-# delivered to projects\_sw-mcp-tests on the engineering share (G3), and then changed three times in place, as the user would ask:
+# delivered to projects\_sw-mcp-tests in the project folder (G3), and then changed three times in place, as the user would ask:
 #   "upright 15 mm taller"  sw_parameters set leg_b 55; the outline line carrying leg_b is tagged [Y], the up axis, before the change;
 #   "bigger inside fillet"  sw_parameters set fillet_r 5; radius@Bend fillet is bound to fillet_r, so no Ft.Edit;
 #   "three slots"           a two-line script: slot_pitch 20 -> 10, then slot_n 2 -> 3. slot_n 3 alone would put the third slot at
@@ -10,18 +10,18 @@
 # three (edited, not regenerated); restoring the checkpoint taken before the first change gives back the original exactly (volume,
 # feature ids and names, every dimension value, every equation); the three take under 60 s of wall time (a target, printed and not
 # counted, to be reset from P37 and P38).
-# The volumes are exact for these shapes. Scratch part in <work_dir>\tests, delivered copy on the share (tests/host.py); both are
-# closed at the end, the delivered file is left on the share as restored.
+# The volumes are exact for these shapes. Scratch part in <work_dir>\tests, delivered copy in the project folder (tests/host.py); both are
+# closed at the end, the delivered file is left in the project folder as restored.
 import math
 import os
 from decimal import Decimal, ROUND_HALF_UP
 
-import host  # tests/host.py: work_dir and the share root on this host
+import host  # tests/host.py: work_dir and the project folder on this host
 from host import work
 
 OUT = work("tests")
 SCRATCH = os.path.join(OUT, "T6_bracket.SLDPRT")
-DELIVERED = host.SHARE + r"projects\_sw-mcp-tests\T6_bracket.SLDPRT"
+DELIVERED = host.PROJECTS + r"projects\_sw-mcp-tests\T6_bracket.SLDPRT"
 
 
 def N(v):
@@ -228,7 +228,3 @@ STEPS = [
     ("sw_session", {"action": "close", "name": DELIVERED, "discard": True}),
     ("expect_error", False),
 ]
-
-# Without an engineering share (share_root) this test has nothing to run: it skips, and says so.
-if not host.need_share("T6 (it iterates on a part delivered to the engineering share)"):
-    STEPS = []

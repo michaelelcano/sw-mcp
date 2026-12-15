@@ -1,5 +1,5 @@
 // sw_check compare (docs/DESIGN.md E5): the active part's single solid body against a body of a STEP file, both ways, with temporary
-// bodies only; a port of mbp-dock dock2_compare.py. The STEP bodies are moved by `transform` (16 numbers, a 4x4 matrix row by row with
+// bodies only; a port of an earlier comparison script. The STEP bodies are moved by `transform` (16 numbers, a 4x4 matrix row by row with
 // the translation in mm as the 4th, 8th and 12th numbers, applied to the STEP bodies; omitted = identity), and the result is MATCH when
 // each one-way difference (part minus STEP, STEP minus part) is at most `tolerance` mm3 (default 0.01, T1's criterion).
 // It imports a file and makes bodies, so it runs inside SOLIDWORKS: a built-in script that calls SwLib.Bodies.Compare (lib/Bodies.cs),

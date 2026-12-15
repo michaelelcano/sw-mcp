@@ -93,24 +93,23 @@ namespace SwMcp
         {
             ISldWorks app = Sw.App; IModelDoc2 doc = Sw.RequireDoc(); int type = doc.GetType();
             string path = A.S(a, "path", "").Trim(); string ext = Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
-            // 4.13 (M15): a bare file name goes into the delivered part's project folder on the engineering share, in plasma\ (flat DXF,
-            // bend list) or fea\ (STEP for the analysis run); the folder is made when the project folder exists. With no share
-            // configured (Z14) a bare file name is refused, and a full path works as always.
+            // 4.13 (M15): a bare file name goes beside the delivered part, in its project's folder inside the project folder: plasma\
+            // (flat DXF, bend list) or fea\ (STEP for the analysis run); the folder is made when the project's folder exists. A full
+            // path works as always.
             string projectNote = null;
             if (path != "" && path.IndexOfAny(new[] { '\\', '/', ':' }) < 0)
             {
                 string sub = ext == "dxf" || ext == "dwg" || ext == "csv" ? "plasma" : ext == "step" || ext == "stp" ? "fea" : null;
                 if (sub == null) return ToolResult.Error("A bare file name goes to the delivered part's project folder for .dxf, .dwg and .csv (plasma\\) and .step (fea\\) only; give a full path for ." + ext + ". Nothing was written.");
-                if (!HostConfig.HasShare) return ToolResult.Error(HostConfig.NoShareRefusal("A bare file name such as " + path + " (for the delivered part's project folder)"));
                 string dp = doc.GetPathName();
-                if (string.IsNullOrEmpty(dp) || HostConfig.ShareRelative(dp) == null)
-                    return ToolResult.Error("A bare file name (" + path + ") goes to the delivered part's project folder on the engineering share, and " + doc.GetTitle() + " is " + (string.IsNullOrEmpty(dp) ? "not saved" : "at " + dp + ", not on the share") +
+                if (string.IsNullOrEmpty(dp) || HostConfig.ProjectRelative(dp) == null)
+                    return ToolResult.Error("A bare file name (" + path + ") goes beside the delivered part in the project folder " + HostConfig.ProjectRoot + ", and " + doc.GetTitle() + " is " + (string.IsNullOrEmpty(dp) ? "not saved" : "at " + dp + ", not in the project folder") +
                         ". Deliver it first (sw_session deliver), or give a full path. Nothing was written.");
                 string pdir = Path.Combine(Path.GetDirectoryName(dp), sub);
                 if (!Directory.Exists(pdir)) { Directory.CreateDirectory(pdir); projectNote = "Made the project folder " + pdir + ".\n"; }
                 path = Path.Combine(pdir, path);
             }
-            if (path == "" || !Path.IsPathRooted(path)) return ToolResult.Error("path must be a full path such as " + Session.WorkDir + "\\part.step" + (HostConfig.HasShare ? ", or a bare file name for the delivered part's project folder." : "."));
+            if (path == "" || !Path.IsPathRooted(path)) return ToolResult.Error("path must be a full path such as " + Session.WorkDir + "\\part.step, or a bare file name for the delivered part's project folder.");
             if (Array.IndexOf(new string[] { "step", "stp", "stl", "3mf", "x_t", "igs", "iges", "pdf", "dxf", "dwg", "png", "csv" }, ext) < 0) return ToolResult.Error("Unsupported extension ." + ext + ".");
             string table = A.S(a, "table", "").Trim().ToLowerInvariant();
             if (ext == "csv" && table != "bends" && table != "cutlist") return ToolResult.Error("A .csv export is a table: pass table \"bends\" (the bend list of a sheet-metal part, N4) or table \"cutlist\" (the panels of a multibody part, W3). Nothing was written.");
@@ -333,8 +332,7 @@ namespace SwMcp
 
             if (!string.Equals(Path.GetFullPath(local), Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase)) { File.Copy(local, path, true); File.Delete(local); }
             Session.Created.Add(path);
-            string onMac = HostConfig.MacNote(path);
-            ToolResult res = new ToolResult().Text((bad ? "EXPORT WRITTEN BUT FAILED ITS CHECK: " : "Exported ") + path + onMac + " (" + size + " bytes) from " + snap.Title + ".\n" + (projectNote ?? "") + sb);
+            ToolResult res = new ToolResult().Text((bad ? "EXPORT WRITTEN BUT FAILED ITS CHECK: " : "Exported ") + path + " (" + size + " bytes) from " + snap.Title + ".\n" + (projectNote ?? "") + sb);
             res.IsError = bad; return res;
         }
 
@@ -410,8 +408,7 @@ namespace SwMcp
                     if (!string.Equals(Path.GetFullPath(side), Path.GetFullPath(sideTarget), StringComparison.OrdinalIgnoreCase)) { File.Copy(side, sideTarget, true); File.Delete(side); }
                     Session.Created.Add(sideTarget);
                 }
-                string onMac = HostConfig.MacNote(target);
-                sb.Append((fbad ? "EXPORT WRITTEN BUT FAILED ITS CHECK: " : "Exported ") + target + onMac + " (" + size + " bytes), " + (group.Count == 1 ? "body '" + label + "'" : group.Count + " bodies (" + label + ")") + " of " + SwLib.Cab.DocName(doc) + ".\n" + fb);
+                sb.Append((fbad ? "EXPORT WRITTEN BUT FAILED ITS CHECK: " : "Exported ") + target + " (" + size + " bytes), " + (group.Count == 1 ? "body '" + label + "'" : group.Count + " bodies (" + label + ")") + " of " + SwLib.Cab.DocName(doc) + ".\n" + fb);
                 if (fbad) bad = true;
             }
             ToolResult res = new ToolResult().Text((files.Count > 1 ? written + " of " + files.Count + " files written" + (bad ? ", NOT ALL PASSED THEIR CHECKS" : ", every check passed") + ".\n" : "") + (projectNote ?? "") + sb);

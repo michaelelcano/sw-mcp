@@ -22,7 +22,7 @@ import ntpath
 import re
 
 import host
-from host import work, SHARE
+from host import work, PROJECTS
 
 PLATE = ntpath.join(work("tests"), "t19_plate.SLDPRT")
 CHANNEL = ntpath.join(work("tests"), "t19_channel.SLDPRT")
@@ -31,8 +31,8 @@ DXF = ntpath.join(work("tests"), "t19_plate.dxf")
 DXF_IN = ntpath.join(work("tests"), "t19_plate_in.dxf")
 TOOL_DXF = ntpath.join(work("tests"), "t19_plate_tool.dxf")
 TOOL_CSV = ntpath.join(work("tests"), "t19_plate_tool_bends.csv")
-DELIVERED = SHARE + r"projects\_sw-mcp-tests\t19\t19_plate.SLDPRT"
-PLASMA_DIR = SHARE + r"projects\_sw-mcp-tests\t19\plasma"
+DELIVERED = PROJECTS + r"projects\_sw-mcp-tests\t19\t19_plate.SLDPRT"
+PLASMA_DIR = PROJECTS + r"projects\_sw-mcp-tests\t19\plasma"
 
 K = 0.44
 T1 = 0.25 * 25.4      # 6.35
@@ -328,7 +328,7 @@ STEPS = [
     ("expect", "Delivered t19_plate"),
     ("sw_export", {"path": "t19_plate.dxf", "units": "in", "overwrite": True}),
     ("expect_error", False),
-    ("expect", "Exported " + PLASMA_DIR + "\\t19_plate.dxf (on the Mac: "),
+    ("expect", "Exported " + PLASMA_DIR + "\\t19_plate.dxf ("),
     ("expect_re", r"3 bend lines \((1 up, 2 down|2 up, 1 down)\) for 3 bends"),
     ("sw_export", {"path": "t19_plate_bends.csv", "table": "bends", "overwrite": True}),
     ("expect_error", False),
@@ -355,7 +355,3 @@ STEPS = [
     ("expect_re", r"HEALTH: clean"),
     ("sw_session", {"action": "close", "name": CHANNEL, "discard": True}),
 ]
-
-# Without an engineering share (share_root) this test has nothing to run: it skips, and says so.
-if not host.need_share("t19 (it delivers the plate and writes plasma files on the engineering share)"):
-    STEPS = []

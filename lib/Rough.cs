@@ -1,19 +1,19 @@
-// A9 (docs/DESIGN.md): adopting a sketch he drew by hand. Runs in an sw_exec script (Trace and Keep in the host; Read anywhere).
+// A9 (docs/DESIGN.md): adopting a sketch the user drew by hand. Runs in an sw_exec script (Trace and Keep in the host; Read anywhere).
 //   RoughSketch r = Rough.Read("Sketch5")   D8's reading (lib/SkRough.cs) as data: r.Plane (a plane name or IFace2, for Sk.Begin),
-//                                           r.Contours (his segment ids in order, Closed), r.Notes, r.Report (everything D8 read).
+//                                           r.Contours (the user's segment ids in order, Closed), r.Notes, r.Report (everything D8 read).
 //   RoughSketch h = r.Healed(snap: 0.5)     a copy with gaps closed at their midpoint, ends within snap mm moved onto the model edge
 //                                           or vertex they are near (seen along the normal), zero-length and duplicate segments
 //                                           dropped; h.Moves lists every point moved more than 0.05 mm, from -> to, and each drop.
-//   RoughMap m = s.Trace(h.Contour)         in a new sketch on the same plane or face: his contour redrawn at true size as lines and
+//   RoughMap m = s.Trace(h.Contour)         in a new sketch on the same plane or face: the user's contour redrawn at true size as lines and
 //                                           arcs with shared end points and no other relation; m.Line("L3.1"), m.Arc("A4.1"),
-//                                           m.Point("P6.2") (or m.PointAt(x, y)) give the new handle for what he drew.
-//   Rough.Keep("Sketch5", "rib")            keeps his sketch as drawn (R24): renamed 'Rough rib', hidden, filed in folder 'Rough
+//                                           m.Point("P6.2") (or m.PointAt(x, y)) give the new handle for what the user drew.
+//   Rough.Keep("Sketch5", "rib")            keeps the user's sketch as drawn (R24): renamed 'Rough rib', hidden, filed in folder 'Rough
 //                                           sketches', recorded in custom property swmcp_rough:Rough rib (purpose, date, fingerprint).
 //                                           It refuses a sketch a feature uses (M6); every Ft creator refuses a kept one (lib/Ft.cs).
-// Never done to his sketch, by anything here: no entity is moved, merged (MergePoints), deleted, trimmed or added; no relation or
+// Never done to the user's sketch, by anything here: no entity is moved, merged (MergePoints), deleted, trimmed or added; no relation or
 // dimension is added, deleted or changed; no Repair Sketch, Close Sketch to Model, DeriveSketch, copy and paste, Convert Entities or
-// SketchUseEdge3 of his segments; it is not opened for editing and never becomes a profile. Rough.Keep changes only its name, its
-// visibility, its folder and the part's custom property. Healed works on a copy; Trace reads his coordinates and draws in the new sketch.
+// SketchUseEdge3 of the user's segments; it is not opened for editing and never becomes a profile. Rough.Keep changes only its name, its
+// visibility, its folder and the part's custom property. Healed works on a copy; Trace reads the user's coordinates and draws in the new sketch.
 // C# 5.
 using System;
 using System.Collections.Generic;
@@ -26,12 +26,12 @@ namespace SwLib
 {
     public sealed class RoughSketch
     {
-        public string Name;                       // his sketch
+        public string Name;                       // the user's sketch
         public object Plane;                      // the plane's name, or the face (IFace2) while SOLIDWORKS returns it; null when the face is gone
         public string Where = "";                 // D8 (a): plane or face in model terms, with the Pick call
         public List<RoughContour> Contours = new List<RoughContour>();
         public List<RoughSeg> Segments = new List<RoughSeg>();
-        public List<string> Notes = new List<string>();   // D8 (c) and (e) on his sketch as drawn
+        public List<string> Notes = new List<string>();   // D8 (c) and (e) on the user's sketch as drawn
         public List<string> Moves = new List<string>();   // Healed: every point moved over 0.05 mm, every segment dropped
         public RoughReport Report;
         public bool IsHealed;
@@ -59,7 +59,7 @@ namespace SwLib
             return "rough sketch '" + Name + "'" + (IsHealed ? " (healed)" : "") + ": " + Contours.Count(c => c.Closed) + " closed, " + Contours.Count(c => !c.Closed) + " open";
         }
 
-        // A copy healed for tracing. His sketch is not touched; Moves says what changed in the copy.
+        // A copy healed for tracing. The user's sketch is not touched; Moves says what changed in the copy.
         public RoughSketch Healed(double snap = 0.5)
         {
             if (Report == null) Ctx.Fail("Healed: read the sketch with Rough.Read first");
@@ -182,7 +182,7 @@ namespace SwLib
         }
     }
 
-    // His ids -> the handles Trace drew in the new sketch.
+    // The user's ids -> the handles Trace drew in the new sketch.
     public sealed class RoughMap
     {
         internal Dictionary<string, List<SkSeg>> BySeg = new Dictionary<string, List<SkSeg>>(StringComparer.OrdinalIgnoreCase);
@@ -246,10 +246,10 @@ namespace SwLib
 
     public partial class SkSketch
     {
-        // Draws one contour of his sketch (as read or healed) into this sketch at true size: lines as lines, arcs through their three
+        // Draws one contour of the user's sketch (as read or healed) into this sketch at true size: lines as lines, arcs through their three
         // points, circles as circles; a spline as one arc when its fit points lie within 0.1 mm of the arc through its ends and middle,
         // else lines through its fit points; an ellipse or a parabola as lines along it (all listed in m.Notes). Consecutive segments
-        // share their end points; no other relation is added. His points go through model space, so this sketch must lie in his plane.
+        // share their end points; no other relation is added. The user's points go through model space, so this sketch must lie in the user's plane.
         public RoughMap Trace(RoughContour c)
         {
             DrawMode(); Traced = true;
@@ -263,7 +263,7 @@ namespace SwLib
                 {
                     if (p == null) continue;
                     double[] q = c.Xf.ToModel(p.X, p.Y), s = Xf.FromModel(q[0], q[1], q[2]);
-                    if (Math.Abs(s[2]) > 1e-5) Ctx.Fail("his point " + (p.Id == "" ? "on " + g.Id : p.Id) + " model (" + Ctx.N(q[0]) + ", " + Ctx.N(q[1]) + ", " + Ctx.N(q[2]) + ") is " + Ctx.N(s[2]) + " mm off the plane of sketch '" + Name + "': begin this sketch on the plane or face his sketch is on (Rough.Read(...).Plane)");
+                    if (Math.Abs(s[2]) > 1e-5) Ctx.Fail("the user's point " + (p.Id == "" ? "on " + g.Id : p.Id) + " model (" + Ctx.N(q[0]) + ", " + Ctx.N(q[1]) + ", " + Ctx.N(q[2]) + ") is " + Ctx.N(s[2]) + " mm off the plane of sketch '" + Name + "': begin this sketch on the plane or face the user's sketch is on (Rough.Read(...).Plane)");
                 }
 
             List<List<SkSeg>> made = new List<List<SkSeg>>(); SkPoint prevEnd = null;
@@ -330,7 +330,7 @@ namespace SwLib
                 JoinAt(tail[tail.Count - 1], false, StartOf(made[0][0]));
             }
 
-            // handles after every merge, then his ids
+            // handles after every merge, then the user's ids
             foreach (List<SkSeg> l in made) foreach (SkSeg s in l) { if (!(s is SkCircle)) Reload(s); }
             for (int i = 0; i < c.Segs.Count; i++)
             {
@@ -356,7 +356,7 @@ namespace SwLib
             return m;
         }
 
-        // his sketch (mm) -> this sketch (mm), through model space
+        // the user's sketch (mm) -> this sketch (mm), through model space
         double[] Here(RoughContour c, double x, double y) { double[] q = c.Xf.ToModel(x, y); return FromModel(q[0], q[1], q[2]); }
 
         static bool SamePt(double[] a, double[] b) { return SkRough.Hyp(a[0] - b[0], a[1] - b[1]) < 1e-6; }
@@ -371,7 +371,7 @@ namespace SwLib
         static string RoughName(RoughContour c)
         {
             foreach (RoughSeg g in c.Segs) { try { ISketch sk = g.Seg == null ? null : g.Seg.GetSketch() as ISketch; IFeature f = sk as IFeature; if (f != null) return f.Name; } catch { } }
-            return "his sketch";
+            return "the user's sketch";
         }
 
         // The middle point of the arc through the first, middle and last points when every point lies within 0.1 mm of it; else null.
@@ -394,7 +394,7 @@ namespace SwLib
         public const string FolderName = "Rough sketches";
         static readonly Regex PurposeText = new Regex(@"^[A-Za-z0-9][A-Za-z0-9 _\-]{0,39}$", RegexOptions.CultureInvariant);
 
-        // D8's reading of his sketch as data. Nothing in the sketch changes.
+        // D8's reading of the user's sketch as data. Nothing in the sketch changes.
         public static RoughSketch Read(string sketch)
         {
             IModelDoc2 doc = Ctx.Model();
@@ -415,7 +415,7 @@ namespace SwLib
             return r;
         }
 
-        // Keeps his sketch exactly as drawn (R24): renamed 'Rough <purpose>', hidden, filed in folder 'Rough sketches', recorded in the
+        // Keeps the user's sketch exactly as drawn (R24): renamed 'Rough <purpose>', hidden, filed in folder 'Rough sketches', recorded in the
         // custom property swmcp_rough:<new name> = "purpose <p>; kept <date>; was <old name>; fingerprint <key>". Returns the new name.
         public static string Keep(string sketch, string purpose)
         {
@@ -430,7 +430,7 @@ namespace SwLib
             if (t != "ProfileFeature" && t != "3DProfileFeature") Ctx.Fail("'" + f.Name + "' is a " + t + ", not a sketch");
             List<string> users = new List<string>();
             try { object[] ch = f.GetChildren() as object[]; if (ch != null) foreach (object o in ch) { IFeature cf = o as IFeature; if (cf != null) users.Add(cf.Name); } } catch { }
-            if (users.Count > 0) Ctx.Fail("'" + f.Name + "' is used by " + string.Join(", ", users.Select(x => "'" + x + "'").ToArray()) + ": a sketch a feature is built from is not kept as a rough sketch (M6). Ask him first; to adopt it, draw the profile in a new sketch (Rough.Read, s.Trace) and re-profile that feature only when he asks.");
+            if (users.Count > 0) Ctx.Fail("'" + f.Name + "' is used by " + string.Join(", ", users.Select(x => "'" + x + "'").ToArray()) + ": a sketch a feature is built from is not kept as a rough sketch (M6). Ask the user first; to adopt it, draw the profile in a new sketch (Rough.Read, s.Trace) and re-profile that feature only when the user asks.");
 
             string old = f.Name, name = "Rough " + p;
             if (!string.Equals(old, name, StringComparison.OrdinalIgnoreCase))

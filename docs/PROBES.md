@@ -1,4 +1,4 @@
-# Phase 0 probe results (SOLIDWORKS 2027 SP0, revision 35.0.0, Parallels VM, in-process host SwMcpHost 1.1.0)
+# Phase 0 probe results (SOLIDWORKS 2027 SP0, revision 35.0.0, in-process host SwMcpHost 1.1.0)
 
 Run 2026-12-11, 11:55 am to 12:30 pm PST, on scratch parts in `<work_dir>\probes\`. Scripts are in
 `tests/probes/` (run with `tests/drive.py`); `common.py` holds the shared helpers and the RESTORE step that every probe ends with.
@@ -270,7 +270,7 @@ leads are at the end of this file.
   `IExtrudeFeatureData2.GetDraftOutward` and corrects it if it ever disagrees.
 - Up to next, up to a plane, up to a vertex, offset from a face, a start offset and a second direction all build in place with their
   own named dimensions (`depth2`, `start`, `draft`); t12g chains every volume exactly.
-- `sw_session deliver` to `E:\projects\_sw-mcp-tests\` (the Parallels-mapped engineering share) copies, reopens the delivered file
+- `sw_session deliver` to `<project_root>\projects\_sw-mcp-tests\` copies, reopens the delivered file
   and saves it there without error.
 
 ## P47 IEquationMgr.Disabled (tests/probes/p47_eq_disabled.py, live 2026-12-11)
@@ -617,7 +617,7 @@ Result: sw_inspect and sw_render joined UserEdit.Allowed (src/Program.cs).
 ### T4 live, Phase 3 (2026-12-11, about 10:00-10:40 pm PST, the user's sketch on tb_cover)
 He drew one fully defined sketch (Sketch1) holding three intents: a construction 12 x 10 rectangle for M3 counterbored holes, located
 14 mm left of and level with the back-left corner of 'Rear clamp relief'; an 8 mm circle on the plate centre; an open chain (R10 blend,
-line, R4 tip, line, R10 blend) across the back-right corner. Built in E:\projects\sw-mcp\phase 3 T4\tb_cover.SLDPRT: 'M3 hole
+line, R4 tip, line, R10 blend) across the back-right corner. Built in <project_root>\phase 3 T4\tb_cover.SLDPRT: 'M3 hole
 positions' (construction frame, four points on its corners, bound to frame_w, frame_d and "clamp_x2" - "relief_w" / 2 - "frame_off",
 "relief_f" + "relief_len"), 'M3 counterbores' (Hole Wizard), 'M3 counterbore chamfers' (m3_chamfer), 'Centre bore' (bore_d, at
 cover_w / 2, cover_d / 2), 'Corner cut' (his chain traced, closed along the two edges, corner_size, corner_r, corner_blend_r);
@@ -1022,7 +1022,7 @@ configurations vary dimensions, not variables.
   (deleting an equation does not set the dirty flag: `SetSaveFlag` first).
 - **P94 a component's purpose name does not survive closing and opening the assembly; `ComponentReference` does.** Names set
   through the FeatureManager node (P70) held through a save; after `sw_session close` and `open` every component read its
-  file-based name with instance 1 (`scalecam_body-1`), with `swExtRefUpdateCompNames` (18) false and option 633 false (seen
+  file-based name with instance 1 (`body-1`), with `swExtRefUpdateCompNames` (18) false and option 633 false (seen
   twice). On a copy of the assembly, `IComponent2.ComponentReference = "Body"` (set on four components, saved) read back after a
   close and open ('Cabinet lip', 'Body', 'Tray', 'Camera clamp'), while the node renames were gone again. So the purpose name is
   kept in `ComponentReference` and put back on the node when the assembly is read. After the second close and open all six
@@ -1072,7 +1072,7 @@ configurations vary dimensions, not variables.
   t03 imported 0 dimensions where it imports 6. Both passed unchanged on the restarted SOLIDWORKS (6 annotations, status 3, 4:51 pm
   PST start). A test that fails on a value that has not moved in many runs, late in a long session: check committed memory first.
 
-- 2026-12-12: by 9:10 am PST the user's Part54 and Part91 and the delivered tb_cover (E:\projects\sw-mcp\phase 4 T1) were no longer
+- 2026-12-12: by 9:10 am PST the user's Part54 and Part91 and the delivered tb_cover (<project_root>\phase 4 T1) were no longer
   open (SOLIDWORKS pid 12708 unchanged since 12-11 3:26 pm). The SOLIDWORKS journal shows Part91 and Part54 closed in one run of closes
   with test documents (t03 drawing, Part143, t01_plate, Part197, p01_sketch), the shape of Window > Close All; no sw-mcp call closes a
   list of documents or one it did not create, so who closed them is not known. tb_cover is another case: T1's leftover step closes
@@ -1088,7 +1088,7 @@ configurations vary dimensions, not variables.
   the restore after a script closed the part and then could not reopen it while another document had its title (both now refuse
   before closing); activate went by title; and the close-by-path error blamed the shared title when a referencing document keeps
   the file loaded.
-  The delivered tb_cover.SLDPRT on E: is intact (saved 12-11 11:06 pm with its round 2 picture).
+  The delivered tb_cover.SLDPRT in the project folder is intact (saved 12-11 11:06 pm with its round 2 picture).
 - 2026-12-11: after a parameter edit breaks a cut, the edit's own read says CutNotIntersectModel, and sw_check health right after
   gets swFeatureErrorUnknown from both What's Wrong and IFeature.GetErrorCode2 (t14 step 19). By the 9:20 pm PST regression run the edit's own read gave Unknown as well (t11 step 9), in the same SOLIDWORKS session that gave CutNotIntersectModel an hour earlier, so it is SOLIDWORKS session state, not the server. Not explained; t11 and t14 accept either name.
 - 2026-12-11: IModelDoc2.BlankSketch / UnblankSketch mark a part changed even when the visibility is put back (P22). sw_render saves a
@@ -1207,7 +1207,7 @@ not found in the help. Each probe's question and fallback are in DESIGN.md secti
   `ISldWorks.GetMaterialDatabases()` lists the .sldmat XML files. Property names, from memory: EX (Pa), NUXY, DENS (kg/m³), SIGYLD,
   SIGXT. With no material the mass uses the document density (reported as 1000 kg/m³).
 - Mass: `CreateMassProperty2()`, `UseSystemUnits = true`, `AccuracyLevel` 2 (Lower 0, Medium 1, Higher 2); still about 1 ppm off here.
-- Mac side: Gmsh `occ.importShapes` with `Geometry.OCCTargetUnit` set first; CalculiX is on conda-forge for osx-arm64, not in Homebrew.
+- Client side: Gmsh `occ.importShapes` with `Geometry.OCCTargetUnit` set first; CalculiX is on conda-forge for osx-arm64, not in Homebrew.
 
 **P45 reference bodies.**
 - `ISldWorks.LoadFile4(path, "r", importData, ref err)` into a temporary part with 3D Interconnect off and import diagnostics off;

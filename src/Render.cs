@@ -381,9 +381,8 @@ namespace SwMcp
 
         // ---- issue 17: the PNG files beside the images in the result
         // Default: <work>\renders\<document>_<yyyyMMdd-HHmmss>[_<view>].png, never over an earlier file. save_to: a .png file (several
-        // separate views add _<view>) or a folder (ending in \, or existing), inside the work folder or on the engineering share; missing
-        // folders there are created, and nothing is written at the share root itself. With no share configured (Z14), only the work
-        // folder. A given file name replaces only a file this server wrote or one in the work folder (as sw_export). Returns the
+        // separate views add _<view>) or a folder (ending in \, or existing), inside the work folder or the project folder; missing
+        // folders there are created, and nothing is written at the project folder's root itself. A given file name replaces only a file this server wrote or one in the work folder (as sw_export). Returns the
         // refusal, or null.
         static string RenderOut(Dictionary<string, object> a, IModelDoc2 doc, List<string> views, bool sheet, out string dir, out string stem, out bool auto, out bool given, List<string> missing)
         {
@@ -395,10 +394,10 @@ namespace SwMcp
             else
             {
                 given = true;
-                string where = " in the work folder " + Session.WorkDir + (HostConfig.HasShare ? " or on the engineering share " + HostConfig.ShareWithMac : "");
+                string where = " in the work folder " + Session.WorkDir + " or the project folder " + HostConfig.ProjectRoot;
                 if (!Path.IsPathRooted(arg)) return "save_to needs a full path: a .png file or a folder (ending in \\)" + where + ". Nothing was rendered.";
                 string full;
-                try { full = HostConfig.Canonical(Path.GetFullPath(arg)); } catch (Exception e) { return "save_to " + arg + " is not a usable path (" + e.Message + "). Nothing was rendered."; }
+                try { full = Path.GetFullPath(arg); } catch (Exception e) { return "save_to " + arg + " is not a usable path (" + e.Message + "). Nothing was rendered."; }
                 bool isDir = arg.EndsWith("\\") || arg.EndsWith("/") || Directory.Exists(full);
                 if (isDir) { dir = full; stem = autoStem; }
                 else
@@ -409,13 +408,12 @@ namespace SwMcp
                 }
                 while (dir.Length > 3 && (dir.EndsWith("\\") || dir.EndsWith("/"))) dir = dir.Substring(0, dir.Length - 1);
                 string probe = Path.Combine(dir, "x.png");
-                bool onShare = HostConfig.ShareRelative(probe) != null;
-                if (!onShare && !Session.InWorkDir(probe))
-                    return HostConfig.HasShare ? "save_to writes only" + where + ", not " + full + ". Nothing was rendered."
-                        : "save_to writes only" + where + ", not " + full + "; " + HostConfig.NoShareRefusal("a folder anywhere else");
-                // nothing is written at the share root itself, as deliver (review 2026-12-12): dir is the drive root when the trim above stops at three characters
-                if (onShare && HostConfig.ShareRelative(dir) == "") return "save_to writes into a folder on the engineering share, such as " + HostConfig.ShareRoot + "projects\\<name>\\, never at the share root itself. Nothing was rendered.";
-                if (onShare && !HostConfig.ShareReachable()) return "the engineering share " + HostConfig.ShareRoot + " is not reachable from this server, so save_to cannot write there. Nothing was rendered.";
+                bool inProjects = HostConfig.ProjectRelative(probe) != null;
+                if (!inProjects && !Session.InWorkDir(probe))
+                    return "save_to writes only" + where + ", not " + full + ". Nothing was rendered.";
+                // nothing is written at the project folder's root itself, as deliver (review 2026-12-12): dir is the drive root when the trim above stops at three characters
+                if (inProjects && HostConfig.ProjectRelative(dir) == "") return "save_to writes into a project's folder inside the project folder, such as " + HostConfig.ProjectRoot + "<project>\\, never at its root itself. Nothing was rendered.";
+                if (inProjects) { string why = HostConfig.ProjectRootReady(); if (why != null) return why + ", so save_to cannot write there. Nothing was rendered."; }
                 if (!auto)
                     foreach (string v in (sheet || views.Count <= 1 ? new List<string> { null } : views))
                     {
@@ -428,8 +426,7 @@ namespace SwMcp
             return bad == null ? null : bad + " Nothing was rendered.";
         }
 
-        // Writes the files and returns the line for the result: their paths, with the client machine's path for files on the share when
-        // share_on_mac gives it.
+        // Writes the files and returns the line for the result: their paths.
         static string RenderWrite(List<byte[]> pngs, List<string> labels, string dir, string stem, bool auto, List<string> missing, out bool failed)
         {
             failed = false; List<string> written = new List<string>(), made = new List<string>();
@@ -444,7 +441,7 @@ namespace SwMcp
                     else if (File.Exists(f) && !Session.Created.Contains(f) && !Session.InWorkDir(f)) throw new IOException(f + " exists and was not written by this server");
                     File.WriteAllBytes(f, pngs[i]);
                     if (!Session.InWorkDir(f)) Session.Created.Add(f);
-                    written.Add(f + HostConfig.MacNote(f));
+                    written.Add(f);
                 }
             }
             catch (Exception e)

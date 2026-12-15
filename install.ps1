@@ -1,13 +1,13 @@
 # Installs sw-mcp for the Windows user who runs SOLIDWORKS (docs/DESIGN.md H4 and 4.14). Run it from the source folder, in a normal
 # PowerShell (never elevated), as that user:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 [-InstallDir <folder>] [-HostName <name>]
-#       [-ShareRoot <drive letter or UNC path>] [-ShareAliases <path>[;<path>...]] [-ShareOnMac <path>] [-WorkDir <folder>] [-VendorRoot <folder>] [-RegisterClaude]
+#       [-ProjectRoot <folder>] [-WorkDir <folder>] [-VendorRoot <folder>] [-RegisterClaude]
 #
 # In order:
 #   1. Refuses to run elevated (see Test-Elevated below).
 #   2. Runs build.ps1 -Out <InstallDir>. The default InstallDir is %USERPROFILE%\sw-mcp, the same as build.ps1's.
-#   3. Writes <InstallDir>\sw-mcp.json with the values given here and nothing else: -HostName -> host, -ShareRoot -> share_root,
-#      -ShareAliases -> share_aliases (a JSON array), -ShareOnMac -> share_on_mac, -WorkDir -> work_dir, -VendorRoot -> vendor_root. These are keys src/HostConfig.cs reads; a key left out keeps
+#   3. Writes <InstallDir>\sw-mcp.json with the values given here and nothing else: -HostName -> host, -ProjectRoot -> project_root,
+#      -WorkDir -> work_dir, -VendorRoot -> vendor_root. These are keys src/HostConfig.cs reads; a key left out keeps
 #      the server's default, and an SWMCP_* environment variable overrides the file. Values are written as given, so a %VARIABLE% in
 #      them is expanded by the server. An existing sw-mcp.json that differs is copied to sw-mcp.json.bak-<time> first. With no value
 #      given, an existing sw-mcp.json is left as it is and none is written when there is none.
@@ -16,16 +16,14 @@
 #   5. With -RegisterClaude only: runs install.py --exe <InstallDir>\sw-mcp.exe, which adds the user-scope server "sw-mcp" to
 #      %USERPROFILE%\.claude.json (it backs the file up first, and creates it when it is missing). Without -RegisterClaude that file
 #      is not touched.
-#   6. Ends with sw-mcp.exe config (the host, share and work folder the server will use, and where each came from) and one sw_status
+#   6. Ends with sw-mcp.exe config (the host, project folder and work folder the server will use, and where each came from) and one sw_status
 #      call through sw-mcp.exe call sw_status (what is open and whether the host is loaded, or that SOLIDWORKS is not running).
 # It never runs register-host.ps1, never starts or closes SOLIDWORKS, and never loads the host (sw_session load_host does that).
 # Exit code: 0, or 1 when a step failed (the message names it).
 param(
   [string]$InstallDir = "$env:USERPROFILE\sw-mcp",
   [string]$HostName,      # host: the name sw_status and server.log give this computer (default: the computer name)
-  [string]$ShareRoot,     # share_root: the engineering share, a drive letter or a UNC path (default: none, and sw_session deliver is refused)
-  [string[]]$ShareAliases, # share_aliases: other spellings of the share root, such as its UNC path; several separated by ;
-  [string]$ShareOnMac,    # share_on_mac: the same share as the client machine mounts it, such as /Volumes/projects/ (default: none)
+  [string]$ProjectRoot,   # project_root: the folder where sw_session deliver puts finished projects (default: Documents\sw-mcp-projects)
   [string]$WorkDir,       # work_dir: scratch parts, checkpoints, sw_export's overwrite rule (default: %USERPROFILE%\sw-mcp-work)
   [string]$VendorRoot,    # vendor_root: where vendor STEP files and their converted parts go (default: <work_dir>\vendor-library)
   [switch]$RegisterClaude # also register sw-mcp with the MCP client through install.py
@@ -109,18 +107,9 @@ if ($PSBoundParameters.ContainsKey('HostName')) {
   if ($HostName.Trim() -eq '') { Fail-Install '-HostName is empty; sw-mcp.json was not written.' }
   $lines.Add('  "host": ' + (ConvertTo-JsonText $HostName.Trim() '-HostName'))
 }
-if ($PSBoundParameters.ContainsKey('ShareRoot')) {
-  if ($ShareRoot.Trim() -eq '') { Fail-Install '-ShareRoot is empty; sw-mcp.json was not written.' }
-  $lines.Add('  "share_root": ' + (ConvertTo-JsonText $ShareRoot.Trim() '-ShareRoot'))
-}
-if ($PSBoundParameters.ContainsKey('ShareAliases')) {
-  $al = @($ShareAliases | ForEach-Object { "$_".Split(';') } | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
-  if ($al.Count -eq 0) { Fail-Install '-ShareAliases is empty; sw-mcp.json was not written.' }
-  $lines.Add('  "share_aliases": [' + ((@($al | ForEach-Object { ConvertTo-JsonText $_ '-ShareAliases' })) -join ', ') + ']')
-}
-if ($PSBoundParameters.ContainsKey('ShareOnMac')) {
-  if ($ShareOnMac.Trim() -eq '') { Fail-Install '-ShareOnMac is empty; sw-mcp.json was not written.' }
-  $lines.Add('  "share_on_mac": ' + (ConvertTo-JsonText $ShareOnMac.Trim() '-ShareOnMac'))
+if ($PSBoundParameters.ContainsKey('ProjectRoot')) {
+  if ($ProjectRoot.Trim() -eq '') { Fail-Install '-ProjectRoot is empty; sw-mcp.json was not written.' }
+  $lines.Add('  "project_root": ' + (ConvertTo-JsonText $ProjectRoot.Trim() '-ProjectRoot'))
 }
 if ($PSBoundParameters.ContainsKey('VendorRoot')) {
   if ($VendorRoot.Trim() -eq '') { Fail-Install '-VendorRoot is empty; sw-mcp.json was not written.' }
@@ -131,8 +120,8 @@ if ($PSBoundParameters.ContainsKey('WorkDir')) {
   $lines.Add('  "work_dir": ' + (ConvertTo-JsonText $WorkDir.Trim() '-WorkDir'))
 }
 if ($lines.Count -eq 0) {
-  if (Test-Path -LiteralPath $cfg) { "No -HostName, -ShareRoot, -ShareAliases, -ShareOnMac, -WorkDir or -VendorRoot given: the existing sw-mcp.json is kept as it is:"; Get-Content -LiteralPath $cfg | ForEach-Object { "  $_" } }
-  else { "No -HostName, -ShareRoot, -ShareAliases, -ShareOnMac, -WorkDir or -VendorRoot given: no sw-mcp.json written; the server uses its defaults." }
+  if (Test-Path -LiteralPath $cfg) { "No -HostName, -ProjectRoot, -WorkDir or -VendorRoot given: the existing sw-mcp.json is kept as it is:"; Get-Content -LiteralPath $cfg | ForEach-Object { "  $_" } }
+  else { "No -HostName, -ProjectRoot, -WorkDir or -VendorRoot given: no sw-mcp.json written; the server uses its defaults." }
 } else {
   $json = "{`r`n" + ($lines -join ",`r`n") + "`r`n}`r`n"
   try { $null = ConvertFrom-Json $json } catch { Fail-Install "the sw-mcp.json text is not valid JSON ($($_.Exception.Message)); nothing was written." }
@@ -147,7 +136,7 @@ if ($lines.Count -eq 0) {
   [IO.File]::WriteAllText($cfg, $json, (New-Object Text.UTF8Encoding $false)) # UTF-8 without a BOM: tests/host.py reads it too
   "wrote:"; $json.TrimEnd() -split "`r`n" | ForEach-Object { "  $_" }
 }
-$envSet = @(Get-ChildItem Env: | Where-Object { $_.Name -in 'SWMCP_HOST', 'SWMCP_SHARE_ROOT', 'SWMCP_SHARE_ALIASES', 'SWMCP_SHARE_MAC', 'SWMCP_WORK_DIR' })
+$envSet = @(Get-ChildItem Env: | Where-Object { $_.Name -in 'SWMCP_HOST', 'SWMCP_PROJECT_ROOT', 'SWMCP_WORK_DIR', 'SWMCP_VENDOR_ROOT' })
 if ($envSet.Count -gt 0) {
   Write-Warning ("these variables are set here and override sw-mcp.json for any sw-mcp started from this environment: " +
     (($envSet | ForEach-Object { "$($_.Name)=$($_.Value)" }) -join ', '))

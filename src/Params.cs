@@ -188,17 +188,16 @@ namespace SwMcp
         }
 
         // Where sw_parameters share may write the equation file (review 2026-12-12): in the work folder, or in a folder below the
-        // engineering share's root (never the root itself; with no share configured, Z14, only the work folder); an existing file there
+        // project folder's root (never the root itself); an existing file there
         // only when this server wrote it or it is in the work folder. Missing project folders are made the way deliver makes them, and
         // listed in made. null: allowed.
         static string ShareFileRefusal(string path, List<string> made)
         {
             string p; try { p = Path.GetFullPath(path.Trim()); } catch { return null; }   // Par.Share names a path it cannot use
             if (!p.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)) return null;
-            bool work = Session.InWorkDir(p); string rel = HostConfig.ShareRelative(p);
+            bool work = Session.InWorkDir(p); string rel = HostConfig.ProjectRelative(p);
             if (!work && (rel == null || rel.IndexOf('\\') < 0))
-                return HostConfig.HasShare ? "the equation file goes in a project folder on the engineering share (" + HostConfig.ShareRoot + "<folder>\\<project>.equations.txt) or in the work folder " + Session.WorkDir + ", not " + p
-                    : "the equation file goes in the work folder " + Session.WorkDir + ", not " + p + "; " + HostConfig.NoShareRefusal("a file anywhere else");
+                return "the equation file goes in a project's folder inside the project folder (" + HostConfig.ProjectRoot + "<project>\\<project>.equations.txt) or in the work folder " + Session.WorkDir + ", not " + p;
             if (File.Exists(p) && !work && !Session.Created.Contains(p))
                 return p + " exists and was not written by this server; sw_parameters share replaces only equation files it wrote. Give a new file name";
             List<string> missing = new List<string>(); string err = Session.MissingFolders(Path.GetDirectoryName(p), true, missing);

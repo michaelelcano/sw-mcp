@@ -1,4 +1,4 @@
-// Solid bodies (docs/DESIGN.md C7, ported from mbp-dock/solidworks/build/swlib.cs; E5's comparison, ported from dock2_compare.py).
+// Solid bodies (docs/DESIGN.md C7, ported from an earlier SOLIDWORKS script library; E5's comparison, ported from dock2_compare.py).
 // Reads (All, Volume, Box, Report, Only, Other, Largest, Total, PartVolMax) work anywhere. Everything that imports a file, makes a
 // temporary body, selects or adds a feature (StepBodies, TBox, Copy, Op, Pieces, Combine, CombineMany, AddBody, Compare) runs only
 // inside SOLIDWORKS (the in-process host, through sw_exec or a built-in script): it fails otherwise. Units: mm, mm3 and degrees at the
