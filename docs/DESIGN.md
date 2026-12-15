@@ -13,8 +13,7 @@ follow, the design decisions and their reasons, every feature with its status, t
   `docs/guide/*.md`, which `sw_guide` serves. `docs/api-reference-sketch-params.txt` holds exact API signatures.
 - Status words: **built** (code exists), **built and tested** (a named test passes live), **written** (code, no live run
   recorded), **open** (not built), **parked** (built, no further work), **deferred** or **gated** (waits on a decision).
-- Status is as of 2026-12-14. Every result comes from SOLIDWORKS 2027 SP0 (revision 35.0.0) with a 3DEXPERIENCE Makers licence in
-  one Windows VM (Parallels, Windows on Arm), called "the first install" below.
+- Status is as of 2026-12-14. "The first install" below is the one Windows machine every result so far comes from.
 
 ## 1. Goal and scope
 

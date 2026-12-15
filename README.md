@@ -8,9 +8,6 @@ The aim is new parametric parts that a SOLIDWORKS user can open and edit, with f
 held in global variables and ordinary features with purpose names. The server reads the model back in the same terms, so a part
 can be changed in place after the first build.
 
-All results so far come from SOLIDWORKS 2027 SP0 (revision 35.0.0) with a 3DEXPERIENCE Makers licence in one Windows VM
-(`docs/PROBES.md`).
-
 ## Tools and library
 
 ### Tools
