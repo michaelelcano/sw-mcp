@@ -1,0 +1,20 @@
+# A call blocked by a modal dialog must come back with the dialog described, and sw_dialog must clear it.
+STEPS = [
+    ("sw_exec", {"code": "int r = app.SendMsgToUser2(\"sw-mcp dialog test\", 2, 2);\nreturn \"message box answered: \" + r;", "timeout_s": 6, "rebuild": False}),
+    ("expect_error", True),
+    ("expect", "sw-mcp dialog test"),
+    ("sw_status", {}),
+    ("expect", "busy"),
+    ("sw_exec", {"code": "return 1;"}),
+    ("expect_error", True),
+    ("sw_dialog", {}),
+    ("expect", "sw-mcp dialog test"),
+    ("sw_dialog", {"action": "press", "button": "OK"}),
+    ("expect", "No dialogs remain"),
+    ("expect", "message box answered"),
+    ("sw_status", {}),
+    ("expect_not", "busy"),
+    ("sw_exec", {"code": "return 42;", "rebuild": False}),
+    ("expect", "Returned: 42"),
+    ("sw_dialog", {"action": "screenshot"}),
+]

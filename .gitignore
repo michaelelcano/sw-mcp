@@ -1,0 +1,9 @@
+tests/out/
+bin/
+obj/
+*.exe
+*.pdb
+*.dll
+__pycache__/
+HANDOFF.md
+.DS_Store

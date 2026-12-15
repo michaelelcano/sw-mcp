@@ -1,0 +1,747 @@
+﻿=== 1 sw_api_docs {"query": "ISketchRelationManager.*", "max_lines": 400}  (0.0 s)
+ISketchRelationManager.GetRelations(int Filter) : object
+ISketchRelationManager.GetRelationsCount(int Filter) : int
+ISketchRelationManager.IGetRelations(int Filter, int Count) : SketchRelation
+ISketchRelationManager.AddRelation(object Entities, int RelationType) : SketchRelation
+ISketchRelationManager.IAddRelation(int NumEntities, ref object EntityArray, int RelationType) : SketchRelation
+ISketchRelationManager.DeleteAllRelations() : bool
+ISketchRelationManager.DeleteRelation(SketchRelation ThisRelation) : bool
+ISketchRelationManager.GetAllowedRelations(object Entities) : object
+ISketchRelationManager.IGetAllowedRelationsCount(int NumEntities, ref object EntityArray) : int
+ISketchRelationManager.IGetAllowedRelations(int NumEntities, ref object EntityArray, int NumAllowedRelations) : int
+=== 2 sw_api_docs {"query": "ISketchRelation.*", "max_lines": 400}  (0.0 s)
+ISketchRelation.GetEntities() : object
+ISketchRelation.GetEntitiesCount() : int
+ISketchRelation.IGetEntities(int NumEntities) : object
+ISketchRelation.GetRelationType() : int
+ISketchRelation.GetEntitiesType() : object
+ISketchRelation.IGetEntitiesType(int NumEntities) : int
+ISketchRelation.GetDefinitionEntities() : object
+ISketchRelation.IGetDefinitionEntities(int NumEntities) : object
+ISketchRelation.ReplaceEntity(object OldEntity, object NewEntity) : bool
+ISketchRelation.GetDefinitionEntities2() : object
+ISketchRelation.IGetDefinitionEntities2(int NumEntities) : object
+ISketchRelation.GetDisplayDimension() : object
+ISketchRelation.Suppressed : bool { get; set; }
+=== 3 sw_api_docs {"query": "ISketch.*", "max_lines": 400}  (0.0 s)
+ISketch.GetLines() : object
+ISketch.IGetLines() : double
+ISketch.GetLineCount() : int
+ISketch.GetArcs() : object
+ISketch.IGetArcs() : double
+ISketch.GetArcCount() : int
+ISketch.GetPolylines() : object
+ISketch.IGetPolylines() : double
+ISketch.GetPolyLineCount(ref int PointCount) : int
+ISketch.GetSplines() : object
+ISketch.IGetSplines() : double
+ISketch.GetSplineCount(ref int PointCount) : int
+ISketch.GetEllipses() : object
+ISketch.IGetEllipses() : double
+ISketch.GetEllipseCount() : int
+ISketch.GetUserPoints() : object
+ISketch.IGetUserPoints() : double
+ISketch.GetUserPointsCount() : int
+ISketch.GetSplinesInterpolate() : object
+ISketch.IGetSplinesInterpolate() : double
+ISketch.GetSplineInterpolateCount(ref int PointCount) : int
+ISketch.GetAutomaticSolve() : bool
+ISketch.SetAutomaticSolve(bool SolveFlag) : bool
+ISketch.ConstrainAll() : int
+ISketch.GetSplineParams() : object
+ISketch.IGetSplineParams() : double
+ISketch.GetSplineParamsCount(out int Size) : int
+ISketch.GetParabolas() : object
+ISketch.IGetParabolas() : double
+ISketch.GetParabolaCount() : int
+ISketch.GetEllipses2() : object
+ISketch.IGetEllipses2() : double
+ISketch.GetSketchPoints() : object
+ISketch.IEnumSketchPoints() : EnumSketchPoints
+ISketch.GetSketchSegments() : object
+ISketch.IEnumSketchSegments() : EnumSketchSegments
+ISketch.Is3D() : bool
+ISketch.GetSketchPointsCount() : int
+ISketch.GetSketchHatches() : object
+ISketch.IEnumSketchHatches() : EnumSketchHatches
+ISketch.GetSplineParams2() : object
+ISketch.IGetSplineParams2() : double
+ISketch.GetSplineParamsCount2(out int Size) : int
+ISketch.GetSketchTextSegments() : object
+ISketch.IEnumSketchTextSegments() : EnumSketchSegments
+ISketch.GetConstrainedStatus() : int
+ISketch.SetEntityCount(int EntityType, int EntityCount) : bool
+ISketch.CheckFeatureUse(int FeatureType, ref int OpenCount, ref int ClosedCount) : int
+ISketch.MergePoints(double Distance) : bool
+ISketch.GetReferenceEntity(ref int LEntityType) : object
+ISketch.GetContourEdgeCount() : int
+ISketch.GetContourEdges(object Xform) : object
+ISketch.IGetContourEdges(ref double Xform, int EdgeCount) : Edge
+ISketch.AutoDimension(int EntitiesToDimension, int HorizontalScheme, int HorizontalPlacement, int VerticalScheme, int VerticalPlacement) : int
+ISketch.GetLineCount2(short CrossHatchOption) : int
+ISketch.GetLines2(short CrossHatchOption) : object
+ISketch.IGetLines2(short CrossHatchOption, int ArraySize) : double
+ISketch.GetArcs2() : object
+ISketch.IGetArcs2(int ArraySize) : double
+ISketch.GetUserPoints2() : object
+ISketch.IGetUserPoints2(int ArraySize) : double
+ISketch.GetEllipses3() : object
+ISketch.IGetEllipses3(int ArraySize) : double
+ISketch.GetParabolas2() : object
+ISketch.IGetParabolas2(int ArraySize) : double
+ISketch.IsShared() : bool
+ISketch.AutoDimension2(int EntitiesToDimension, int HorizontalScheme, int HorizontalPlacement, int VerticalScheme, int VerticalPlacement) : int
+ISketch.GetDetachSegmentOnDrag() : bool
+ISketch.SetDetachSegmentOnDrag(bool Detach) : bool
+ISketch.AutoTraceSketchPicture() : void
+ISketch.GetSketchPointsCount2() : int
+ISketch.GetSketchPoints2() : object
+ISketch.IGetSketchPoints2(int Count) : SketchPoint
+ISketch.GetSketchBlockInstanceCount() : int
+ISketch.GetSketchBlockInstances() : object
+ISketch.IGetSketchBlockInstances(int Count) : SketchBlockInstance
+ISketch.SetWorkingPlaneOrientation(double OriginX, double OriginY, double OriginZ, double XAxisX, double XAxisY, double XAxisZ, double YAxisX, double YAxisY, double YAxisZ, double NormalX, double NormalY, double NormalZ) : bool
+ISketch.GetSketchPaths() : object
+ISketch.IGetSketchPaths(int Count) : SketchPath
+ISketch.GetSketchPathCount() : int
+ISketch.GetSketchPictureCount() : int
+ISketch.GetSketchPictures() : object
+ISketch.IGetSketchPictures(int Count) : SketchPicture
+ISketch.GetSketchRegionCount() : int
+ISketch.GetSketchRegions() : object
+ISketch.IGetSketchRegions(int Count) : SketchRegion
+ISketch.GetSketchContourCount() : int
+ISketch.GetSketchContours() : object
+ISketch.IGetSketchContours(int Count) : SketchContour
+ISketch.GetSketchSlotCount() : int
+ISketch.GetSketchSlots() : object
+ISketch.IGetSketchSlots(int Count) : SketchSlot
+ISketch.IsDerived() : bool
+ISketch.InsertRouteLine(object ItemsToConnect, object Reverse, object AlternatePath, object AlongXYZ) : bool
+ISketch.GetSplineParams3(bool ForceNonPeriodic) : object
+ISketch.IGetSplineParams3(bool ForceNonPeriodic) : double
+ISketch.GetSplineParamsCount3(bool ForceNonPeriodic, out int Size) : int
+ISketch.IsBoundaryBoxSketch() : bool
+ISketch.GetSplineParams4(bool ForceNonPeriodic) : SplineParamData
+ISketch.GetSplineParams5(bool ForceNonPeriodic, int Index) : object
+ISketch.IsSketchEditable() : bool
+ISketch.SetSketchEditable(bool Editable) : void
+ISketch.ModelToSketchXform : object { get; set; }
+ISketch.IModelToSketchXform : double { get; }
+ISketch.ModelToSketchTransform : MathTransform { get; set; }
+ISketch.RelationManager : SketchRelationManager { get; }
+=== 4 sw_api_docs {"query": "ISketchSegment.*", "max_lines": 400}  (0.0 s)
+ISketchSegment.GetType() : int
+ISketchSegment.GetID() : object
+ISketchSegment.IGetID() : int
+ISketchSegment.Select(bool AppendFlag) : bool
+ISketchSegment.SelectByMark(bool AppendFlag, int Mark) : bool
+ISketchSegment.DeSelect() : bool
+ISketchSegment.GetCurve() : object
+ISketchSegment.IGetCurve() : Curve
+ISketchSegment.GetSketch() : Sketch
+ISketchSegment.GetConstraints() : object
+ISketchSegment.IGetConstraintsCount() : int
+ISketchSegment.IGetConstraints() : string
+ISketchSegment.GetLength() : double
+ISketchSegment.Select2(bool Append, int Mark) : bool
+ISketchSegment.Select3(bool Append, int Mark, Callout Callout) : bool
+ISketchSegment.GetRelations() : object
+ISketchSegment.GetRelationsCount() : int
+ISketchSegment.IGetRelations(int Count) : SketchRelation
+ISketchSegment.Select4(bool Append, SelectData Data) : bool
+ISketchSegment.CreateWireBody() : Body2
+ISketchSegment.GetSketchPaths() : object
+ISketchSegment.IGetSketchPaths(int Count) : SketchPath
+ISketchSegment.GetSketchPathCount() : int
+ISketchSegment.SplitEntity(double X, double Y, double Z, double ClosedX, double ClosedY, double ClosedZ) : void
+ISketchSegment.JogLine(double XOnLine, double YOnLine, double ZOnLine, double XOnJog, double YOnJog, double ZOnJog) : void
+ISketchSegment.GetSketchSlot() : SketchSlot
+ISketchSegment.IsBendLine() : bool
+ISketchSegment.SelectChain(bool Append, SelectData Data) : bool
+ISketchSegment.EqualSegment(int SketchType, int SegmentPoints) : bool
+ISketchSegment.GetName() : string
+ISketchSegment.Layer : string { get; set; }
+ISketchSegment.LayerOverride : int { get; set; }
+ISketchSegment.Color : int { get; set; }
+ISketchSegment.Style : int { get; set; }
+ISketchSegment.Width : int { get; set; }
+ISketchSegment.ConstructionGeometry : bool { get; set; }
+ISketchSegment.Status : int { get; set; }
+=== 5 sw_api_docs {"query": "ISketchPoint.*", "max_lines": 400}  (0.0 s)
+ISketchPoint.GetCoords() : double
+ISketchPoint.GetID() : object
+ISketchPoint.IGetID() : int
+ISketchPoint.Select(bool AppendFlag) : bool
+ISketchPoint.SelectByMark(bool AppendFlag, int Mark) : bool
+ISketchPoint.DeSelect() : bool
+ISketchPoint.SetCoords(double Xx, double Yy, double Zz) : bool
+ISketchPoint.GetFramePointTangent(out bool Status) : object
+ISketchPoint.IGetFramePointTangent(out bool Status) : double
+ISketchPoint.SetFramePointTangent(object ToVector) : bool
+ISketchPoint.ISetFramePointTangent(ref double ToVector) : bool
+ISketchPoint.GetSketch() : Sketch
+ISketchPoint.Select2(bool Append, int Mark) : bool
+ISketchPoint.Select3(bool Append, int Mark, Callout Callout) : bool
+ISketchPoint.GetRelations() : object
+ISketchPoint.GetRelationsCount() : int
+ISketchPoint.IGetRelations(int Count) : SketchRelation
+ISketchPoint.Select4(bool Append, SelectData Data) : bool
+ISketchPoint.GetSketchSlot() : SketchSlot
+ISketchPoint.X : double { get; set; }
+ISketchPoint.Y : double { get; set; }
+ISketchPoint.Z : double { get; set; }
+ISketchPoint.Layer : string { get; set; }
+ISketchPoint.LayerOverride : int { get; set; }
+ISketchPoint.Color : int { get; set; }
+ISketchPoint.Status : int { get; set; }
+ISketchPoint.Type : int { get; set; }
+=== 6 sw_api_docs {"query": "ISketchManager.*", "max_lines": 400}  (0.0 s)
+ISketchManager.SketchOffset(double Offset, bool BothDirections, bool Chain, bool CapEnds, bool MakeConstruction, bool AddDimensions) : bool
+ISketchManager.PerimeterCircle(double X1, double Y1, double X2, double Y2, double X3, double Y3) : object
+ISketchManager.GetDynamicMirror() : bool
+ISketchManager.SetDynamicMirror(bool DynamicMirror) : bool
+ISketchManager.SketchUseEdge(bool Chain) : bool
+ISketchManager.GetSketchBlockDefinitionCount() : int
+ISketchManager.GetSketchBlockDefinitions() : object
+ISketchManager.IGetSketchBlockDefinitions(int BlockDefCount) : SketchBlockDefinition
+ISketchManager.MakeSketchBlockFromSelected(MathPoint InsertionPoint) : SketchBlockDefinition
+ISketchManager.MakeSketchBlockFromSketch(MathPoint InsertionPoint, Sketch Sketch) : SketchBlockDefinition
+ISketchManager.MakeSketchBlockFromFile(MathPoint InsertionPoint, string FileName, bool LinkedToFile, double Scale, double Angle) : SketchBlockDefinition
+ISketchManager.InsertSketchBlockInstance(SketchBlockDefinition BlockDef, MathPoint Position, double Scale, double Angle) : SketchBlockInstance
+ISketchManager.EditSketchBlock() : void
+ISketchManager.EndEditSketchBlock(bool AcceptChanges) : void
+ISketchManager.ExplodeSketchBlockInstance(SketchBlockInstance LpSketchBlockInstance) : void
+ISketchManager.SketchTrim(int Option, double X, double Y, double Z) : bool
+ISketchManager.SketchExtend(double X, double Y, double Z) : bool
+ISketchManager.MakeSketchChain() : bool
+ISketchManager.FullyDefineSketch(bool EntitiesToFullyDefine, bool UseRelations, int RelationsToApply, bool UseDimensions, int HorizontalDimScheme, object HorizontalDatumDisp, int VerticalDimScheme, object VerticalDatumDisp, int HorizontalDimPlacement, int VerticalDimPlacement) : int
+ISketchManager.CreateSketchPlane(int Relation1, int Relation2, int Relation3) : bool
+ISketchManager.CreateSketchBelt(double Length, double Thickness, int Engage, int PulleyCount, int Side1, int Side2, int Side3, int Side4, int Side5, int Side6, int Side7, int Side8, int Side9, int Side10, int Side11, int Side12) : bool
+ISketchManager.InsertSketch(bool UpdateEditRebuild) : void
+ISketchManager.CreatePoint(double X, double Y, double Z) : SketchPoint
+ISketchManager.CreateLine(double X1, double Y1, double Z1, double X2, double Y2, double Z2) : SketchSegment
+ISketchManager.CreateCenterLine(double X1, double Y1, double Z1, double X2, double Y2, double Z2) : SketchSegment
+ISketchManager.CreateCircle(double XC, double YC, double Zc, double Xp, double Yp, double Zp) : SketchSegment
+ISketchManager.CreateCircleByRadius(double XC, double YC, double Zc, double Radius) : SketchSegment
+ISketchManager.CreateArc(double XC, double YC, double Zc, double X1, double Y1, double Z1, double X2, double Y2, double Z2, short Direction) : SketchSegment
+ISketchManager.Create3PointArc(double X1, double Y1, double Z1, double X2, double Y2, double Z2, double X3, double Y3, double Z3) : SketchSegment
+ISketchManager.CreateTangentArc(double X1, double Y1, double Z1, double X2, double Y2, double Z2, int ArcType) : SketchSegment
+ISketchManager.CreateEllipse(double XC, double YC, double Zc, double XMajor, double YMajor, double ZMajor, double XMinor, double YMinor, double ZMinor) : SketchSegment
+ISketchManager.CreateEllipticalArc(double XC, double YC, double Zc, double XMajor, double YMajor, double ZMajor, double XMinor, double YMinor, double ZMinor, double X1, double Y1, double Z1, double X2, double Y2, double Z2, short Direction) : SketchSegment
+ISketchManager.CreateParabola(double XFocus, double YFocus, double ZFocus, double XApex, double YApex, double ZApex, double X1, double Y1, double Z1, double X2, double Y2, double Z2) : SketchSegment
+ISketchManager.CreateSpline(object PointData) : SketchSegment
+ISketchManager.ICreateSpline(int PointCount, ref double PointData) : SketchSegment
+ISketchManager.CreateSplineByEqnParams(object Parameters) : SketchSegment
+ISketchManager.ICreateSplineByEqnParams(ref int Properties, int KnotArrayCount, ref double Knots, int ControlPointArrayCount, ref double ControlPoints) : SketchSegment
+ISketchManager.CreateSplinesByEqnParams(object Parameters) : object
+ISketchManager.ICreateSplinesByEqnParams(ref int Properties, int KnotArrayCount, ref double Knots, int ControlPointArrayCount, ref double ControlPoints) : EnumSketchSegments
+ISketchManager.InsertSketchPicture(string FileName) : SketchPicture
+ISketchManager.CreateCornerRectangle(double X1, double Y1, double Z1, double X2, double Y2, double Z2) : object
+ISketchManager.CreateCenterRectangle(double X1, double Y1, double Z1, double X2, double Y2, double Z2) : object
+ISketchManager.Create3PointCornerRectangle(double X1, double Y1, double Z1, double X2, double Y2, double Z2, double X3, double Y3, double Z3) : object
+ISketchManager.Create3PointCenterRectangle(double X1, double Y1, double Z1, double X2, double Y2, double Z2, double X3, double Y3, double Z3) : object
+ISketchManager.CreateParallelogram(double X1, double Y1, double Z1, double X2, double Y2, double Z2, double X3, double Y3, double Z3) : object
+ISketchManager.CreateChamfer(int Type, double Distance, double AngleORdist) : SketchSegment
+ISketchManager.CreateFillet(double Radius, int ConstrainedCorners) : SketchSegment
+ISketchManager.CreatePolygon(double XC, double YC, double Zc, double Xp, double Yp, double Zp, int Sides, bool Inscribed) : object
+ISketchManager.Insert3DSketch(bool UpdateEditRebuild) : void
+ISketchManager.SplitOpenSegment(double X, double Y, double Z) : object
+ISketchManager.SplitClosedSegment(double X1, double Y1, double Z1, double X2, double Y2, double Z2) : object
+ISketchManager.SetGridOptions(bool Display, double Spacing, bool Snap, bool DotStyle, short NumMajor, short NumMinor, bool AlignToEdge, bool AngleSnap, double AngleUnit, bool MinorAuto) : void
+ISketchManager.CreateBoundaryHatch(double Angle, double Scale, int Color, string Hatchname, string Layername) : object
+ISketchManager.CreateRegionHatch(double X, double Y, double Z, double Angle, double Scale, int Color, string Hatchname, string Layername) : SketchHatch
+ISketchManager.CreateSketchSlot(int SlotCreationType, int SlotLengthType, double Width, double X1, double Y1, double Z1, double X2, double Y2, double Z2, double X3, double Y3, double Z3, int CenterArcDirection, bool AddDimension) : SketchSlot
+ISketchManager.CreateConstructionGeometry() : void
+ISketchManager.CreateEquationSpline(string YExpression, double RangeStart, double RangeEnd, bool IsAngleRange, double RotationAngle, double XOffset, double YOffset, bool LockStart, bool LockEnd) : SketchSpline
+ISketchManager.ConvertEntities() : void
+ISketchManager.IntersectCurves() : void
+ISketchManager.CreateSpline2(object PointData, bool SimulateNaturalEnds) : SketchSegment
+ISketchManager.ICreateSpline2(int PointCount, ref double PointData, bool SimulateNaturalEnds) : SketchSegment
+ISketchManager.CreateEquationSpline2(string XExpression, string YExpression, string ZExpression, string RangeStart, string RangeEnd, bool IsAngleRange, double RotationAngle, double XOffset, double YOffset, bool LockStart, bool LockEnd) : SketchSpline
+ISketchManager.CreateLinearSketchStepAndRepeat(int NumX, int NumY, double SpacingX, double SpacingY, double AngleX, double AngleY, string DeleteInstances, bool XSpacingDim, bool YSpacingDim, bool AngleDim, bool CreateNumOfInstancesDimInXDir, bool CreateNumOfInstancesDimInYDir) : bool
+ISketchManager.CreateCircularSketchStepAndRepeat(double ArcRadius, double ArcAngle, int PatternNum, double PatternSpacing, bool PatternRotate, string DeleteInstances, bool RadiusDim, bool AngleDim, bool CreateNumOfInstancesDim) : bool
+ISketchManager.EditLinearSketchStepAndRepeat(int NumX, int NumY, double SpacingX, double SpacingY, double AngleX, double AngleY, string DeleteInstances, bool XSpacingDim, bool YSpacingDim, bool AngleDim, bool CreateNumOfInstancesDimInXDir, bool CreateNumOfInstancesDimInYDir, string Seeds) : bool
+ISketchManager.EditCircularSketchStepAndRepeat(double ArcRadius, double ArcAngle, int PatternNum, double PatternSpacing, bool PatternRotate, string DeleteInstances, bool RadiusDim, bool AngleDim, bool CreateNumOfInstancesDim, string Seeds) : bool
+ISketchManager.RotateOrCopy3DAboutXYZ(bool Copy, int NumCopies, bool KeepRelations, double BaseX, double BaseY, double BaseZ, double AngleAboutXDir, double AngleAboutYDir, double AngleAboutZDir) : bool
+ISketchManager.RotateOrCopy3DAboutVector(bool Copy, int NumCopies, bool KeepRelations, double BaseX, double BaseY, double BaseZ, double VectorXCoord, double VectorYCoord, double VectorZCoord, double AngleAboutVector) : bool
+ISketchManager.InsertExplodeLineSketch() : bool
+ISketchManager.AddAlongXDimension(double X, double Y, double Z) : DisplayDimension
+ISketchManager.AddAlongYDimension(double X, double Y, double Z) : DisplayDimension
+ISketchManager.AddAlongZDimension(double X, double Y, double Z) : DisplayDimension
+ISketchManager.SketchUseEdge2(bool Chain) : bool
+ISketchManager.CreateSplineParamData() : SplineParamData
+ISketchManager.CreateSplinesByEqnParams2(SplineParamData ParamData) : object
+ISketchManager.CreateConic(double XFocus, double YFocus, double ZFocus, double XApex, double YApex, double ZApex, double X1, double Y1, double Z1, double X2, double Y2, double Z2) : SketchSegment
+ISketchManager.SketchReplace(bool MakeConstruction) : bool
+ISketchManager.SketchUseEdge3(bool Chain, bool InnerLoops) : bool
+ISketchManager.SketchOffset2(double Offset, bool BothDirections, bool Chain, int CapEnds, int MakeConstruction, bool AddDimensions) : bool
+ISketchManager.CreateSpline3(object PointData, object Surfs, object Direction, bool SimulateNaturalEnds, out object Status) : object
+ISketchManager.ReverseEndPointTangent(bool ForceDeleteConstraints) : int
+ISketchManager.InsertSketchPicture2(string FileName, bool HighestResolution) : SketchPicture
+ISketchManager.SketchReplace2(bool MakeConstruction, bool MakeContour) : bool
+ISketchManager.Document : ModelDoc2 { get; }
+ISketchManager.CurvatureScale : double { get; set; }
+ISketchManager.CurvatureDensity : int { get; set; }
+ISketchManager.AutoSolve : bool { get; set; }
+ISketchManager.AutoInference : bool { get; set; }
+ISketchManager.ActiveSketch : Sketch { get; }
+ISketchManager.AddToDB : bool { get; set; }
+ISketchManager.DisplayWhenAdded : bool { get; set; }
+ISketchManager.InferenceMode : bool { get; set; }
+=== 7 sw_api_docs {"query": "IEquationMgr.*", "max_lines": 400}  (0.0 s)
+IEquationMgr.Add(int Index, string Equation) : int
+IEquationMgr.Delete(int Index) : int
+IEquationMgr.ChangeSuppressionForAllConfigurations(int Index, bool State) : int
+IEquationMgr.ChangeSuppressionForConfiguration(int Index, string ConfigName, bool State) : int
+IEquationMgr.GetCount() : int
+IEquationMgr.Add2(int Index, string Equation, bool Solve) : int
+IEquationMgr.EvaluateAll() : int
+IEquationMgr.Add3(int Index, string Equation, bool Solve, int WhichConfigurations, object ConfigNames) : int
+IEquationMgr.IAdd3(int Index, string Equation, bool Solve, int WhichConfigurations, int ConfigCount, ref string ConfigNames) : int
+IEquationMgr.SetEquationAndConfigurationOption(int Index, string Equation, int WhichConfigurations, object ConfigNames) : int
+IEquationMgr.ISetEquationAndConfigurationOption(int Index, string Equation, int WhichConfigurations, int ConfigCount, ref string ConfigNames) : int
+IEquationMgr.GetConfigurationOption(int Index) : int
+IEquationMgr.UpdateValuesFromExternalEquationFile() : bool
+IEquationMgr.GetDisabledEquationCount() : int
+IEquationMgr.Suppression[int Index] : bool   (indexed property: call get_Suppression(...) / set_Suppression(..., value))
+IEquationMgr.Status : int { get; }
+IEquationMgr.Value[int Index] : double   (indexed property: call get_Value(...))
+IEquationMgr.Equation[int Index] : string   (indexed property: call get_Equation(...) / set_Equation(..., value))
+IEquationMgr.AngularEquationUnits : int { get; set; }
+IEquationMgr.LinkToFile : bool { get; set; }
+IEquationMgr.FilePath : string { get; set; }
+IEquationMgr.AutomaticSolveOrder : bool { get; set; }
+IEquationMgr.GlobalVariable[int Index] : bool   (indexed property: call get_GlobalVariable(...))
+IEquationMgr.Disabled[int Index] : bool   (indexed property: call get_Disabled(...) / set_Disabled(..., value))
+IEquationMgr.AutomaticRebuild : bool { get; set; }
+=== 8 sw_api_docs {"query": "IDimension.*", "max_lines": 400}  (0.0 s)
+IDimension.GetUserValueIn(object Doc) : double
+IDimension.IGetUserValueIn(ModelDoc Doc) : double
+IDimension.SetUserValueIn(object Doc, double NewValue) : void
+IDimension.ISetUserValueIn(ModelDoc Doc, double NewValue) : void
+IDimension.GetToleranceType() : int
+IDimension.SetToleranceType(int NewType) : bool
+IDimension.GetToleranceValues() : object
+IDimension.IGetToleranceValues() : double
+IDimension.SetToleranceValues(double TolMin, double TolMax) : bool
+IDimension.GetToleranceFontInfo() : object
+IDimension.IGetToleranceFontInfo() : double
+IDimension.SetToleranceFontInfo(int UseFontScale, double TolScale, double TolHeight) : bool
+IDimension.GetToleranceFitValues() : string
+IDimension.SetToleranceFitValues(string NewLValue, string NewUValue) : bool
+IDimension.IsReference() : bool
+IDimension.IsAppliedToAllConfigurations() : bool
+IDimension.SetSystemValue2(double NewValue, int WhichConfigurations) : int
+IDimension.SetValue2(double NewValue, int WhichConfigurations) : int
+IDimension.SetUserValueIn2(object Doc, double NewValue, int WhichConfigurations) : int
+IDimension.ISetUserValueIn2(ModelDoc Doc, double NewValue, int WhichConfigurations) : int
+IDimension.GetArcEndCondition(int Index) : int
+IDimension.SetArcEndCondition(int Index, int Condition) : int
+IDimension.GetValue2(string ConfigName) : double
+IDimension.GetSystemValue2(string ConfigName) : double
+IDimension.IGetUserValueIn2(ModelDoc2 Doc) : double
+IDimension.ISetUserValueIn3(ModelDoc2 Doc, double NewValue, int WhichConfigurations) : int
+IDimension.GetType() : int
+IDimension.ISetValue3(double NewValue, int WhichConfigurations, int Config_count, ref string Config_names) : int
+IDimension.SetValue3(double NewValue, int WhichConfigurations, object Config_names) : int
+IDimension.IGetValue3(int WhichConfigurations, int Config_count, ref string Config_names) : double
+IDimension.GetValue3(int WhichConfigurations, object Config_names) : object
+IDimension.GetReferencePointsCount() : int
+IDimension.IGetReferencePoints(int PointsCount) : MathPoint
+IDimension.ISetReferencePoints(int PointsCount, ref MathPoint RefPoints) : void
+IDimension.SetSystemValue3(double NewValue, int WhichConfigurations, object Config_names) : int
+IDimension.ISetSystemValue3(double NewValue, int WhichConfigurations, int Config_count, ref string Config_names) : int
+IDimension.GetSystemValue3(int WhichConfigurations, object Config_names) : object
+IDimension.IGetSystemValue3(int WhichConfigurations, int Config_count, ref string Config_names) : double
+IDimension.GetFeatureOwner() : Feature
+IDimension.GetSystemChamferValues(ref double Length, ref double Angle) : bool
+IDimension.IsDesignTableDimension() : bool
+IDimension.GetNameForSelection() : string
+IDimension.Value : double { get; set; }
+IDimension.SystemValue : double { get; set; }
+IDimension.Name : string { get; set; }
+IDimension.ReadOnly : bool { get; set; }
+IDimension.FullName : string { get; }
+IDimension.DrivenState : int { get; set; }
+IDimension.DimensionLineDirection : MathVector { get; set; }
+IDimension.ExtensionLineDirection : MathVector { get; set; }
+IDimension.ReferencePoints : object { get; set; }
+IDimension.Tolerance : DimensionTolerance { get; }
+=== 9 sw_api_docs {"query": "IDisplayDimension.*", "max_lines": 400}  (0.0 s)
+IDisplayDimension.GetJogParameters(short WitnessIndex, ref bool Jogged, ref double Offset1, ref double Offset2, ref double Offset1to2) : bool
+IDisplayDimension.SetJogParameters(short WitnessIndex, bool Jogged, double Offset1, double Offset2, double Offset1to2) : bool
+IDisplayDimension.GetWitnessLineGap(short WitnessIndex, ref bool UseDoc, ref double Gap) : bool
+IDisplayDimension.SetWitnessLineGap(short WitnessIndex, bool UseDoc, double Gap) : bool
+IDisplayDimension.GetNameForSelection() : string
+IDisplayDimension.IsDimXpert() : bool
+IDisplayDimension.GetChamferUnits(out int LengthUnit, out int AngularUnit) : bool
+IDisplayDimension.GetTextFormatItems(int WhichText, out object TokensDefinition, out object TokensEvaluated) : int
+IDisplayDimension.GetSupportsGenericText() : bool
+IDisplayDimension.GetLowerText() : string
+IDisplayDimension.SetLowerText(string Text) : void
+IDisplayDimension.SetLineFontExtensionStyle(bool UseDoc, int Style) : bool
+IDisplayDimension.SetLineFontExtensionThickness(bool UseDoc, int Style) : bool
+IDisplayDimension.SetLineFontDimensionStyle(bool UseDoc, int Style) : bool
+IDisplayDimension.SetLineFontDimensionThickness(bool UseDoc, int Style) : bool
+IDisplayDimension.GetExtensionLineAsCenterline(short ExtIndex, ref bool Centerline) : bool
+IDisplayDimension.SetExtensionLineAsCenterline(short ExtIndex, bool Centerline) : bool
+IDisplayDimension.ResetExtensionLineStyle(short ExtIndex) : bool
+IDisplayDimension.SetUnits2(bool UseDoc, int UType, int FractBase, int FractDenom, bool RoundToFraction, int DecimalRounding) : int
+IDisplayDimension.SetDual2(bool UseDoc, bool InwardRounding) : void
+IDisplayDimension.VerticallyOppositeAngle() : bool
+IDisplayDimension.ExplementaryAngle() : bool
+IDisplayDimension.IsReferenceDim() : bool
+IDisplayDimension.GetHoleCalloutVariables() : object
+IDisplayDimension.SetPrecision3(int Primary, int Dual, int PrimaryTol, int DualTol) : int
+IDisplayDimension.SupplementaryAngle() : bool
+IDisplayDimension.GetOrdinateDimensionArrowSize(out bool UseDoc, out double ArrowSize) : void
+IDisplayDimension.SetOrdinateDimensionArrowSize(bool UseDoc, double ArrowSize) : void
+IDisplayDimension.AlignToEdge(object AlignmentEdge) : bool
+IDisplayDimension.SetVertical() : bool
+IDisplayDimension.SetHorizontal() : bool
+IDisplayDimension.GetNext() : object
+IDisplayDimension.IGetNext() : DisplayDimension
+IDisplayDimension.GetDisplayData() : object
+IDisplayDimension.IGetDisplayData() : DisplayData
+IDisplayDimension.GetText(int WhichText) : string
+IDisplayDimension.SetText(int WhichText, string Text) : void
+IDisplayDimension.GetDimension() : object
+IDisplayDimension.IGetDimension() : Dimension
+IDisplayDimension.GetUseDocTextFormat() : bool
+IDisplayDimension.GetTextFormat() : object
+IDisplayDimension.IGetTextFormat() : TextFormat
+IDisplayDimension.SetTextFormat(int TextFormatType, object TextFormat) : bool
+IDisplayDimension.ISetTextFormat(int TextFormatType, TextFormat TextFormat) : bool
+IDisplayDimension.GetAnnotation() : object
+IDisplayDimension.IGetAnnotation() : Annotation
+IDisplayDimension.GetUseDocSecondArrow() : bool
+IDisplayDimension.GetSecondArrow() : bool
+IDisplayDimension.SetSecondArrow(bool UseDoc, bool SecondArrow) : void
+IDisplayDimension.GetUseDocDual() : bool
+IDisplayDimension.SetDual(bool UseDoc) : void
+IDisplayDimension.GetUseDocArrowHeadStyle() : bool
+IDisplayDimension.GetArrowHeadStyle() : int
+IDisplayDimension.SetArrowHeadStyle(bool UseDoc, int ArrowHeadStyle) : void
+IDisplayDimension.GetUseDocPrecision() : bool
+IDisplayDimension.GetPrimaryPrecision() : int
+IDisplayDimension.GetAlternatePrecision() : int
+IDisplayDimension.GetPrimaryTolPrecision() : int
+IDisplayDimension.GetAlternateTolPrecision() : int
+IDisplayDimension.SetPrecision(bool UseDoc, int Primary, int Alternate, int PrimaryTol, int AlternateTol) : int
+IDisplayDimension.GetAutoArcLengthLeader() : bool
+IDisplayDimension.GetArcLengthLeader() : int
+IDisplayDimension.SetArcLengthLeader(bool AutoLeader, int LeaderType) : int
+IDisplayDimension.GetUseDocUnits() : bool
+IDisplayDimension.GetUnits() : int
+IDisplayDimension.GetFractionBase() : int
+IDisplayDimension.GetFractionValue() : int
+IDisplayDimension.GetRoundToFraction() : bool
+IDisplayDimension.SetUnits(bool UseDoc, int UType, int FractBase, int FractDenom, bool RoundToFraction) : int
+IDisplayDimension.GetUseDocBrokenLeader() : bool
+IDisplayDimension.GetBrokenLeader2() : int
+IDisplayDimension.SetBrokenLeader2(bool UseDoc, int Broken) : int
+IDisplayDimension.GetNext2() : object
+IDisplayDimension.IGetNext2() : DisplayDimension
+IDisplayDimension.GetType() : int
+IDisplayDimension.GetNext3() : object
+IDisplayDimension.IGetNext3() : DisplayDimension
+IDisplayDimension.AddDisplayEnt(int Type, object Data) : bool
+IDisplayDimension.IAddDisplayEnt(int Type, ref double Data) : bool
+IDisplayDimension.AddDisplayText(string Text, object Position, object Format, int Attachment, double WidthFactor) : bool
+IDisplayDimension.IAddDisplayText(string Text, ref double Position, TextFormat Format, int Attachment, double WidthFactor) : bool
+IDisplayDimension.AutoJogOrdinate() : bool
+IDisplayDimension.GetNext4() : DisplayDimension
+IDisplayDimension.GetLinkedText() : string
+IDisplayDimension.SetLinkedText(string BstrLinkedText) : int
+IDisplayDimension.Unlink() : int
+IDisplayDimension.GetPrimaryPrecision2() : int
+IDisplayDimension.GetAlternatePrecision2() : int
+IDisplayDimension.GetPrimaryTolPrecision2() : int
+IDisplayDimension.GetAlternateTolPrecision2() : int
+IDisplayDimension.SetPrecision2(int Primary, int Dual, int PrimaryTol, int DualTol) : int
+IDisplayDimension.GetUseDocBentLeaderLength() : bool
+IDisplayDimension.GetBentLeaderLength() : double
+IDisplayDimension.SetBentLeaderLength(bool UseDoc, double Length) : bool
+IDisplayDimension.GetDefinitionTransform() : MathTransform
+IDisplayDimension.GetNext5() : DisplayDimension
+IDisplayDimension.GetOverride() : bool
+IDisplayDimension.GetOverrideValue() : double
+IDisplayDimension.SetOverride(bool Override, double Value) : bool
+IDisplayDimension.IsHoleCallout() : bool
+IDisplayDimension.GetArrowHeadStyle2(ref int Style1, ref int Style2) : bool
+IDisplayDimension.SetArrowHeadStyle2(bool UseDoc, int Style1, int Style2) : bool
+IDisplayDimension.GetDimension2(int Index) : Dimension
+IDisplayDimension.WitnessVisibility : int { get; set; }
+IDisplayDimension.LeaderVisibility : int { get; set; }
+IDisplayDimension.BrokenLeader : bool { get; set; }
+IDisplayDimension.SmartWitness : bool { get; set; }
+IDisplayDimension.ShowParenthesis : bool { get; set; }
+IDisplayDimension.ArrowSide : int { get; set; }
+IDisplayDimension.ShowDimensionValue : bool { get; set; }
+IDisplayDimension.SolidLeader : bool { get; set; }
+IDisplayDimension.Diametric : bool { get; set; }
+IDisplayDimension.DisplayAsLinear : bool { get; set; }
+IDisplayDimension.ShortenedRadius : bool { get; set; }
+IDisplayDimension.DimensionToInside : bool { get; set; }
+IDisplayDimension.CenterText : bool { get; set; }
+IDisplayDimension.Inspection : bool { get; set; }
+IDisplayDimension.Scale2 : double { get; set; }
+IDisplayDimension.DisplayAsChain : bool { get; set; }
+IDisplayDimension.Jogged : bool { get; set; }
+IDisplayDimension.IsLinked : bool { get; }
+IDisplayDimension.HorizontalJustification : int { get; set; }
+IDisplayDimension.VerticalJustification : int { get; set; }
+IDisplayDimension.MarkedForDrawing : bool { get; set; }
+IDisplayDimension.Type2 : int { get; }
+IDisplayDimension.ShowTolParenthesis : bool { get; set; }
+IDisplayDimension.OffsetText : bool { get; set; }
+IDisplayDimension.MaxWitnessLineLength : double { get; set; }
+IDisplayDimension.GridBubble : bool { get; set; }
+IDisplayDimension.Elevation : bool { get; set; }
+IDisplayDimension.EndSymbol : int { get; set; }
+IDisplayDimension.ChamferTextStyle : int { get; set; }
+IDisplayDimension.ChamferPrecision[int Index] : int   (indexed property: call get_ChamferPrecision(...) / set_ChamferPrecision(..., value))
+IDisplayDimension.Split : bool { get; set; }
+IDisplayDimension.ShowLowerParenthesis : bool { get; set; }
+IDisplayDimension.LowerInspection : bool { get; set; }
+IDisplayDimension.RunBidirectionally : bool { get; set; }
+IDisplayDimension.ExtensionLineExtendsFromCenterOfSet : bool { get; set; }
+IDisplayDimension.ExtensionLineSameAsLeaderStyle : bool { get; set; }
+IDisplayDimension.ExtensionLineUseDocumentDisplay : bool { get; set; }
+IDisplayDimension.Foreshortened : bool { get; set; }
+IDisplayDimension.ArcExtensionLineOrOppositeSide : bool { get; set; }
+=== 10 sw_api_docs {"query": "IModelDoc2.AddDimension*", "max_lines": 400}  (0.0 s)
+IModelDoc2.AddDimension2(double X, double Y, double Z) : object
+IModelDoc2.AddDimension(double X, double Y, double Z) : bool
+=== 11 sw_api_docs {"query": "IModelDoc2.AddHorizontalDimension*", "max_lines": 400}  (0.0 s)
+IModelDoc2.AddHorizontalDimension2(double X, double Y, double Z) : object
+IModelDoc2.AddHorizontalDimension(double X, double Y, double Z) : bool
+=== 12 sw_api_docs {"query": "IModelDoc2.AddVerticalDimension*", "max_lines": 400}  (0.0 s)
+IModelDoc2.AddVerticalDimension2(double X, double Y, double Z) : object
+IModelDoc2.AddVerticalDimension(double X, double Y, double Z) : bool
+=== 13 sw_api_docs {"query": "IModelDoc2.AddDiameterDimension*", "max_lines": 400}  (0.0 s)
+IModelDoc2.AddDiameterDimension2(double X, double Y, double Z) : object
+IModelDoc2.AddDiameterDimension(double X, double Y, double Z) : bool
+=== 14 sw_api_docs {"query": "IModelDoc2.AddRadialDimension*", "max_lines": 400}  (0.0 s)
+IModelDoc2.AddRadialDimension2(double X, double Y, double Z) : object
+IModelDoc2.AddRadialDimension(double X, double Y, double Z) : bool
+=== 15 sw_api_docs {"query": "IModelDoc2.SketchAddConstraints*", "max_lines": 400}  (0.0 s)
+IModelDoc2.SketchAddConstraints(string IdStr) : void
+=== 16 sw_api_docs {"query": "IModelDoc2.SketchConstraintsDel*", "max_lines": 400}  (0.0 s)
+IModelDoc2.SketchConstraintsDel(int ConstrInd, string IdStr) : void
+IModelDoc2.SketchConstraintsDelAll() : void
+=== 17 sw_api_docs {"query": "IModelDocExtension.AddDimension*", "max_lines": 400}  (0.0 s)
+IModelDocExtension.AddDimension(double X, double Y, double Z, int Direction) : object
+=== 18 sw_api_docs {"query": "IModelDocExtension.AddSpecificDimension*", "max_lines": 400}  (0.0 s)
+IModelDocExtension.AddSpecificDimension(double X, double Y, double Z, int DimensionType, ref int Error) : object
+=== 19 sw_api_docs {"query": "IFeature.GetFirstDisplayDimension*", "max_lines": 400}  (0.0 s)
+IFeature.GetFirstDisplayDimension() : object
+=== 20 sw_api_docs {"query": "IFeature.GetNextDisplayDimension*", "max_lines": 400}  (0.0 s)
+IFeature.GetNextDisplayDimension(object DispIn) : object
+=== 21 sw_api_docs {"query": "enum:swConstraintType_e", "max_lines": 400}  (0.0 s)
+swConstraintType_e: swConstraintType_INVALIDCTYPE=0, swConstraintType_DISTANCE=1, swConstraintType_ANGLE=2, swConstraintType_RADIUS=3, swConstraintType_HORIZONTAL=4, swConstraintType_VERTICAL=5, swConstraintType_TANGENT=6, swConstraintType_PARALLEL=7, swConstraintType_PERPENDICULAR=8, swConstraintType_COINCIDENT=9, swConstraintType_CONCENTRIC=10, swConstraintType_SYMMETRIC=11, swConstraintType_ATMIDDLE=12, swConstraintType_ATINTERSECT=13, swConstraintType_SAMELENGTH=14, swConstraintType_DIAMETER=15, swConstraintType_OFFSETEDGE=16, swConstraintType_FIXED=17, swConstraintType_ARCANG90=18, swConstraintType_ARCANG180=19, swConstraintType_ARCANG270=20, swConstraintType_ARCANGTOP=21, swConstraintType_ARCANGBOTTOM=22, swConstraintType_ARCANGLEFT=23, swConstraintType_ARCANGRIGHT=24, swConstraintType_HORIZPOINTS=25, swConstraintType_VERTPOINTS=26, swConstraintType_COLINEAR=27, swConstraintType_CORADIAL=28, swConstraintType_SNAPGRID=29, swConstraintType_SNAPLENGTH=30, swConstraintType_SNAPANGLE=31, swConstraintType_USEEDGE=32, swConstraintType_ELLIPSEANG90=33, swConstraintType_ELLIPSEANG180=34, swConstraintType_ELLIPSEANG270=35, swConstraintType_ELLIPSEANGTOP=36, swConstraintType_ELLIPSEANGBOTTOM=37, swConstraintType_ELLIPSEANGLEFT=38, swConstraintType_ELLIPSEANGRIGHT=39, swConstraintType_ATPIERCE=40, swConstraintType_DOUBLEDISTANCE=41, swConstraintType_MERGEPOINTS=42, swConstraintType_ANGLE3P=43, swConstraintType_ARCLENGTH=44, swConstraintType_NORMAL=45, swConstraintType_NORMALPOINTS=46, swConstraintType_SKETCHOFFSET=47, swConstraintType_ALONGX=48, swConstraintType_ALONGY=49, swConstraintType_ALONGZ=50, swConstraintType_ALONGXPOINTS=51, swConstraintType_ALONGYPOINTS=52, swConstraintType_ALONGZPOINTS=53, swConstraintType_PARALLELYZ=54, swConstraintType_PARALLELZX=55, swConstraintType_INTERSECTION=56, swConstraintType_PATTERNED=57, swConstraintType_ISOBYPOINT=58, swConstraintType_SAMEISOPARAM=59, ... (26 more; add a :*filter*)
+=== 22 sw_api_docs {"query": "enum:swConstrainedStatus_e", "max_lines": 400}  (0.0 s)
+swConstrainedStatus_e: swUnknownConstraint=1, swUnderConstrained=2, swFullyConstrained=3, swOverConstrained=4, swNoSolution=5, swInvalidSolution=6, swAutosolveOff=7
+=== 23 sw_api_docs {"query": "enum:swSketchRelationFilterType_e", "max_lines": 400}  (0.0 s)
+swSketchRelationFilterType_e: swAll=0, swDangling=1, swOverDefining=2, swExternal=3, swDefinedInContext=4, swLocked=5, swBroken=6, swSelectedEntities=7
+=== 24 sw_api_docs {"query": "Autodim", "max_lines": 400}  (0.1 s)
+Enums: swAutodimEntities_e, swAutodimMark_e, swAutodimScheme_e, swAutodimHorizontalPlacement_e, swAutodimVerticalPlacement_e, swAutodimStatus_e
+IDrawingDoc.AutoDimension(int EntitiesToDimension, int HorizontalScheme, int HorizontalPlacement, int VerticalScheme, int VerticalPlacement) : int
+ISketch.AutoDimension(int EntitiesToDimension, int HorizontalScheme, int HorizontalPlacement, int VerticalScheme, int VerticalPlacement) : int
+ISketch.AutoDimension2(int EntitiesToDimension, int HorizontalScheme, int HorizontalPlacement, int VerticalScheme, int VerticalPlacement) : int
+=== 25 sw_api_docs {"query": "InputDimVal", "max_lines": 400}  (0.0 s)
+Nothing matches 'InputDimVal' in any interface, enum or member name.
+=== 26 sw_api_docs {"query": "enum:swSketchSegments_e", "max_lines": 400}  (0.0 s)
+swSketchSegments_e: swSketchLINE=0, swSketchARC=1, swSketchELLIPSE=2, swSketchSPLINE=3, swSketchTEXT=4, swSketchPARABOLA=5
+=== 27 sw_api_docs {"query": "enum:swDimensionDrivenState_e", "max_lines": 400}  (0.0 s)
+swDimensionDrivenState_e: swDimensionDrivenUnknown=0, swDimensionDriven=1, swDimensionDriving=2
+=== 28 sw_api_docs {"query": "enum:swSetValueInConfiguration_e", "max_lines": 400}  (0.0 s)
+swSetValueInConfiguration_e: swSetValue_UseCurrentSetting=0, swSetValue_InThisConfiguration=1, swSetValue_InAllConfigurations=2, swSetValue_InSpecificConfigurations=3, swSetValue_NoConfiguration=-1
+=== 29 sw_api_docs {"query": "enum:swInConfigurationOpts_e", "max_lines": 400}  (0.0 s)
+swInConfigurationOpts_e: swConfigPropertySuppressFeatures=0, swThisConfiguration=1, swAllConfiguration=2, swSpecifyConfiguration=3, swLinkedToParent=4, swSpeedpakConfiguration=5
+=== 30 sw_api_docs {"query": "enum:swSketchSlotCreationType_e", "max_lines": 400}  (0.0 s)
+swSketchSlotCreationType_e: swSketchSlotCreationType_line=0, swSketchSlotCreationType_center_line=1, swSketchSlotCreationType_arc=2, swSketchSlotCreationType_3pointarc=3
+=== 31 sw_api_docs {"query": "enum:swSketchSlotLengthType_e", "max_lines": 400}  (0.0 s)
+swSketchSlotLengthType_e: swSketchSlotLengthType_CenterCenter=0, swSketchSlotLengthType_FullLength=1
+=== 32 sw_api_docs {"query": "IFeatureManager.HoleWizard*", "max_lines": 400}  (0.0 s)
+IFeatureManager.HoleWizard3(int GenericHoleType, int StandardIndex, int FastenerTypeIndex, string SSize, short EndType, double Diameter, double Depth, double Value1, double Value2, double Value3, double Value4, double Value5, double Value6, double Value7, double Value8, double Value9, double Value10, double Value11, double Value12, string ThreadClass, bool RevDir, bool UseFeatScope, bool UseAutoSelect, bool AssemblyFeatureScope, bool AutoSelectComponents, bool PropagateFeatureToParts) : Feature
+IFeatureManager.HoleWizard4(int GenericHoleType, int StandardIndex, int FastenerTypeIndex, string SSize, short EndType, double Diameter, double Depth, double Value1, double Value2, double Value3, double Value4, double Value5, double Value6, double Value7, double Value8, double Value9, double Value10, double Value11, double Value12, string ThreadClass, bool RevDir, bool UseFeatScope, bool UseAutoSelect, bool AssemblyFeatureScope, bool AutoSelectComponents, bool PropagateFeatureToParts) : Feature
+IFeatureManager.HoleWizard5(int GenericHoleType, int StandardIndex, int FastenerTypeIndex, string SSize, short EndType, double Diameter, double Depth, double Length, double Value1, double Value2, double Value3, double Value4, double Value5, double Value6, double Value7, double Value8, double Value9, double Value10, double Value11, double Value12, string ThreadClass, bool RevDir, bool FeatureScope, bool AutoSelect, bool AssemblyFeatureScope, bool AutoSelectComponents, bool PropagateFeatureToParts) : Feature
+IFeatureManager.HoleWizard(int GenericHoleType, int StandardIndex, int FastenerTypeIndex, string SSize, short EndType, double Diameter, double Depth, double Value1, double Value2, double Value3, double Value4, double Value5, double Value6, double Value7, double Value8, double Value9, double Value10, double Value11, double Value12) : Feature
+IFeatureManager.HoleWizard2(int GenericHoleType, int StandardIndex, int FastenerTypeIndex, string SSize, short EndType, double Diameter, double Depth, double Value1, double Value2, double Value3, double Value4, double Value5, double Value6, double Value7, double Value8, double Value9, double Value10, double Value11, double Value12, string ThreadClass, bool RevDir, bool UseFeatScope, bool UseAutoSelect, bool AssemblyFeatureScope, bool AutoSelectComponents) : Feature
+=== 33 sw_api_docs {"query": "IFeatureManager.FeatureLinearPattern*", "max_lines": 400}  (0.0 s)
+IFeatureManager.FeatureLinearPattern4(int Num1, double Spacing1, int Num2, double Spacing2, bool FlipDir1, bool FlipDir2, string DName1, string DName2, bool GeometryPattern, bool VaryInstance, bool HasOffset1, bool HasOffset2, bool CtrlByNum1, bool CtrlByNum2, bool FromCentroid1, bool FromCentroid2, bool RevOffset1, bool RevOffset2, double Offset1, double Offset2) : Feature
+IFeatureManager.FeatureLinearPattern5(int Num1, double Spacing1, int Num2, double Spacing2, bool FlipDir1, bool FlipDir2, string DName1, string DName2, bool GeometryPattern, bool VaryInstance, bool HasOffset1, bool HasOffset2, bool CtrlByNum1, bool CtrlByNum2, bool FromCentroid1, bool FromCentroid2, bool RevOffset1, bool RevOffset2, double Offset1, double Offset2, bool D2PatternSeedOnly, bool SyncSubAssemblies) : Feature
+IFeatureManager.FeatureLinearPattern3(int Num1, double Spacing1, int Num2, double Spacing2, bool FlipDir1, bool FlipDir2, string DName1, string DName2, bool GeometryPattern, bool VaryInstance) : Feature
+IFeatureManager.FeatureLinearPattern(int Num1, double Spacing1, int Num2, double Spacing2, bool FlipDir1, bool FlipDir2, string DName1, string DName2) : Feature
+IFeatureManager.FeatureLinearPattern2(int Num1, double Spacing1, int Num2, double Spacing2, bool FlipDir1, bool FlipDir2, string DName1, string DName2, bool GeometryPattern) : Feature
+=== 34 sw_api_docs {"query": "IFeatureManager.FeatureCircularPattern*", "max_lines": 400}  (0.0 s)
+IFeatureManager.FeatureCircularPattern5(int Number, double Spacing, bool FlipDirection, string DName, bool GeometryPattern, bool EqualSpacing, bool VaryInstance, bool SyncSubAssemblies, bool BDir2, bool BSymmetric, int Number2, double Spacing2, string DName2, bool EqualSpacing2) : Feature
+IFeatureManager.FeatureCircularPattern3(int Number, double Spacing, bool FlipDirection, string DName, bool GeometryPattern, bool EqualSpacing) : Feature
+IFeatureManager.FeatureCircularPattern4(int Number, double Spacing, bool FlipDirection, string DName, bool GeometryPattern, bool EqualSpacing, bool VaryInstance) : Feature
+IFeatureManager.FeatureCircularPattern(int Num, double Spacing, bool FlipDir, string DName) : Feature
+IFeatureManager.FeatureCircularPattern2(int Num, double Spacing, bool FlipDir, string DName, bool GeometryPattern) : Feature
+=== 35 sw_api_docs {"query": "IFeatureManager.InsertMirrorFeature*", "max_lines": 400}  (0.0 s)
+IFeatureManager.InsertMirrorFeature2(bool BMirrorBody, bool BGeometryPattern, bool BMerge, bool BKnit, int ScopeOptions) : Feature
+IFeatureManager.InsertMirrorFeature(bool BMirrorBody, bool BGeometryPattern, bool BMerge, bool BKnit) : Feature
+=== 36 sw_api_docs {"query": "IFeatureManager.FeatureFillet*", "max_lines": 400}  (0.0 s)
+IFeatureManager.FeatureFillet2(int Options, double R1, double Rho, int Ftyp, int OverflowType, int ConicRhoType, object Radii, object RhoArr, object SetBackDistances, object PointRadiusArray, object PointRhoArray) : object
+IFeatureManager.FeatureFillet3(int Options, double R1, double R2, double Rho, int Ftyp, int OverflowType, int ConicRhoType, object Radii, object Dist2Arr, object RhoArr, object SetBackDistances, object PointRadiusArray, object PointDist2Array, object PointRhoArray) : object
+IFeatureManager.FeatureFillet(int Options, double R1, int Ftyp, int OverflowType, object Radii, object SetBackDistances, object PointRadiusArray) : object
+=== 37 sw_api_docs {"query": "IFeatureManager.InsertFeatureChamfer*", "max_lines": 400}  (0.0 s)
+IFeatureManager.InsertFeatureChamfer(int Options, int ChamferType, double Width, double Angle, double OtherDist, double VertexChamDist1, double VertexChamDist2, double VertexChamDist3) : Feature
+=== 38 sw_api_docs {"query": "IFeatureManager.InsertFeatureShell*", "max_lines": 400}  (0.0 s)
+No member matches IFeatureManager.InsertFeatureShell*. Similar: InsertSheetMetalGussetFeature3, InsertFlattenSurface, InsertMoveFace3, InsertCosmeticWeldBead2, InsertStructuralWeldment5, InsertNetBlend2, InsertFlattenSurface2, InsertProtrusionSwept4, InsertCutSwept5, InsertSweepSurface3, InsertTableDrivenPattern2, InsertDerivedPattern2, InsertWrapFeature2, InsertGroundPlane, InsertGlobalBoundingBox, InsertDeleteHoleForSurface, InsertSlicing, InsertUntrimSurface2, InsertGlobalBoundingBox2, InsertSheetMetalEdgeFlange2, IInsertSheetMetalEdgeFlange2, InsertFillSurface2, InsertFreeform, InsertRevolvedRefSurface, InsertMirrorFeature2
+=== 39 sw_api_docs {"query": "IFeatureManager.FeatureExtrusion*", "max_lines": 400}  (0.0 s)
+IFeatureManager.FeatureExtrusion3(bool Sd, bool Flip, bool Dir, int T1, int T2, double D1, double D2, bool Dchk1, bool Dchk2, bool Ddir1, bool Ddir2, double Dang1, double Dang2, bool OffsetReverse1, bool OffsetReverse2, bool TranslateSurface1, bool TranslateSurface2, bool Merge, bool UseFeatScope, bool UseAutoSelect, int T0, double StartOffset, bool FlipStartOffset) : Feature
+IFeatureManager.FeatureExtrusion(bool Sd, bool Flip, bool Dir, int T1, int T2, double D1, double D2, bool Dchk1, bool Dchk2, bool Ddir1, bool Ddir2, double Dang1, double Dang2, bool OffsetReverse1, bool OffsetReverse2, bool TranslateSurface1, bool TranslateSurface2, bool Merge, bool UseFeatScope, bool UseAutoSelect) : Feature
+IFeatureManager.FeatureExtrusionThin(bool Sd, bool Flip, bool Dir, int T1, int T2, double D1, double D2, bool Dchk1, bool Dchk2, bool Ddir1, bool Ddir2, double Dang1, double Dang2, bool OffsetReverse1, bool OffsetReverse2, bool TranslateSurface1, bool TranslateSurface2, bool Merge, double Thk1, double Thk2, double EndThk, int RevThinDir, int CapEnds, bool AddBends, double BendRad, bool UseFeatScope, bool UseAutoSelect) : Feature
+IFeatureManager.FeatureExtrusion2(bool Sd, bool Flip, bool Dir, int T1, int T2, double D1, double D2, bool Dchk1, bool Dchk2, bool Ddir1, bool Ddir2, double Dang1, double Dang2, bool OffsetReverse1, bool OffsetReverse2, bool TranslateSurface1, bool TranslateSurface2, bool Merge, bool UseFeatScope, bool UseAutoSelect, int T0, double StartOffset, bool FlipStartOffset) : Feature
+IFeatureManager.FeatureExtrusionThin2(bool Sd, bool Flip, bool Dir, int T1, int T2, double D1, double D2, bool Dchk1, bool Dchk2, bool Ddir1, bool Ddir2, double Dang1, double Dang2, bool OffsetReverse1, bool OffsetReverse2, bool TranslateSurface1, bool TranslateSurface2, bool Merge, double Thk1, double Thk2, double EndThk, int RevThinDir, int CapEnds, bool AddBends, double BendRad, bool UseFeatScope, bool UseAutoSelect, int T0, double StartOffset, bool FlipStartOffset) : Feature
+=== 40 sw_api_docs {"query": "IFeatureManager.FeatureCut*", "max_lines": 400}  (0.0 s)
+IFeatureManager.FeatureCut4(bool Sd, bool Flip, bool Dir, int T1, int T2, double D1, double D2, bool Dchk1, bool Dchk2, bool Ddir1, bool Ddir2, double Dang1, double Dang2, bool OffsetReverse1, bool OffsetReverse2, bool TranslateSurface1, bool TranslateSurface2, bool NormalCut, bool UseFeatScope, bool UseAutoSelect, bool AssemblyFeatureScope, bool AutoSelectComponents, bool PropagateFeatureToParts, int T0, double StartOffset, bool FlipStartOffset, bool OptimizeGeometry) : Feature
+IFeatureManager.FeatureCut2(bool Sd, bool Flip, bool Dir, int T1, int T2, double D1, double D2, bool Dchk1, bool Dchk2, bool Ddir1, bool Ddir2, double Dang1, double Dang2, bool OffsetReverse1, bool OffsetReverse2, bool TranslateSurface1, bool TranslateSurface2, bool NormalCut, bool UseFeatScope, bool UseAutoSelect, bool AssemblyFeatureScope, bool AutoSelectComponents, bool PropagateFeatureToParts) : Feature
+IFeatureManager.FeatureCut3(bool Sd, bool Flip, bool Dir, int T1, int T2, double D1, double D2, bool Dchk1, bool Dchk2, bool Ddir1, bool Ddir2, double Dang1, double Dang2, bool OffsetReverse1, bool OffsetReverse2, bool TranslateSurface1, bool TranslateSurface2, bool NormalCut, bool UseFeatScope, bool UseAutoSelect, bool AssemblyFeatureScope, bool AutoSelectComponents, bool PropagateFeatureToParts, int T0, double StartOffset, bool FlipStartOffset) : Feature
+IFeatureManager.FeatureCutThin2(bool Sd, bool Flip, bool Dir, int T1, int T2, double D1, double D2, bool Dchk1, bool Dchk2, bool Ddir1, bool Ddir2, double Dang1, double Dang2, bool OffsetReverse1, bool OffsetReverse2, bool TranslateSurface1, bool TranslateSurface2, double Thk1, double Thk2, double EndThk, int RevThinDir, int CapEnds, bool AddBends, double BendRad, bool UseFeatScope, bool UseAutoSelect, int T0, double StartOffset, bool FlipStartOffset) : Feature
+IFeatureManager.FeatureCut(bool Sd, bool Flip, bool Dir, int T1, int T2, double D1, double D2, bool Dchk1, bool Dchk2, bool Ddir1, bool Ddir2, double Dang1, double Dang2, bool OffsetReverse1, bool OffsetReverse2, bool TranslateSurface1, bool TranslateSurface2, bool NormalCut, bool UseFeatScope, bool UseAutoSelect) : Feature
+IFeatureManager.FeatureCutThin(bool Sd, bool Flip, bool Dir, int T1, int T2, double D1, double D2, bool Dchk1, bool Dchk2, bool Ddir1, bool Ddir2, double Dang1, double Dang2, bool OffsetReverse1, bool OffsetReverse2, bool TranslateSurface1, bool TranslateSurface2, double Thk1, double Thk2, double EndThk, int RevThinDir, int CapEnds, bool AddBends, double BendRad, bool UseFeatScope, bool UseAutoSelect) : Feature
+IFeatureManager.FeatureCutThicken(double Thickness, int Direction, int FaceIndex, bool FillVolume, bool UseFeatScope, bool UseAutoSelect) : Feature
+=== 41 sw_api_docs {"query": "enum:swEndConditions_e", "max_lines": 400}  (0.0 s)
+swEndConditions_e: swEndCondBlind=0, swEndCondThroughAll=1, swEndCondThroughNext=2, swEndCondUpToVertex=3, swEndCondUpToSurface=4, swEndCondOffsetFromSurface=5, swEndCondMidPlane=6, swEndCondUpToBody=7, swEndCondThroughAllBoth=9, swEndCondUpToSelection=10, swEndCondUpToNext=11
+=== 42 sw_api_docs {"query": "enum:swStartConditions_e", "max_lines": 400}  (0.0 s)
+swStartConditions_e: swStartSketchPlane=0, swStartSurface=1, swStartVertex=2, swStartOffset=3
+=== 43 sw_api_docs {"query": "IFeature.GetDefinition", "max_lines": 400}  (0.0 s)
+IFeature.GetDefinition() : object
+=== 44 sw_api_docs {"query": "IExtrudeFeatureData2.*Depth*", "max_lines": 400}  (0.0 s)
+IExtrudeFeatureData2.GetDepth(bool Forward) : double
+IExtrudeFeatureData2.SetDepth(bool Forward, double Depth) : void
+=== 45 sw_api_docs {"query": "ICustomPropertyManager.Add*", "max_lines": 400}  (0.0 s)
+ICustomPropertyManager.Add(string FieldName, string FieldType, string FieldValue) : int
+ICustomPropertyManager.Add2(string FieldName, int FieldType, string FieldValue) : int
+ICustomPropertyManager.Add3(string FieldName, int FieldType, string FieldValue, int OverwriteExisting) : int
+=== 46 sw_api_docs {"query": "IModelDocExtension.SelectByID2", "max_lines": 400}  (0.0 s)
+IModelDocExtension.SelectByID2(string Name, string Type, double X, double Y, double Z, bool Append, int Mark, Callout Callout, int SelectOption) : bool
+46 steps, 0 failed expectations
+=== 1 sw_api_docs {"query": "enum:swUserPreferenceToggle_e:*Input*", "max_lines": 120}  (0.0 s)
+swUserPreferenceToggle_e: swInputDimValOnCreate=10, swSketchAcceptNumericInput=372
+=== 2 sw_api_docs {"query": "enum:swUserPreferenceToggle_e:*Sketch*", "max_lines": 120}  (0.0 s)
+swUserPreferenceToggle_e: swSketchAutomaticRelations=9, swFullyConstrainedSketchMode=11, swSketchAlternateSplineCreation=94, swSketchInferFromModel=95, swSketchPromptToCloseSketch=96, swSketchCreateSketchOnNewPart=97, swSketchOverrideDimensionsOnDrag=98, swSketchDisplayPlaneWhenShaded=99, swSketchOverdefiningDimsPromptToSetState=100, swSketchOverdefiningDimsSetDrivenByDefault=101, swIGESExportSketchEntities=108, swImport2dCurvesAs2dSketch=163, swDisplaySketches=196, swViewSketchRelations=229, swSketchInference=249, swSketchNoSolveMove=250, swSketchSnapsPoints=266, swSketchSnapsCenterPoints=267, swSketchSnapsMidPoints=268, swSketchSnapsQuadrantPoints=269, swSketchSnapsIntersections=270, swSketchSnapsNearest=271, swSketchSnapsTangent=272, swSketchSnapsPerpendicular=273, swSketchSnapsParallel=274, swSketchSnapsHVLines=275, swSketchSnapsHVPoints=276, swSketchSnapsLength=277, swSketchSnapsGrid=278, swSketchSnapToGridIfDisplayed=279, swSketchSnapsAngle=280, swSketchLineLengthVirtualSharp3d=295, swSketchShowSplineControlPolygon=296, swImportDxfDimsToPartSketch=318, swSketchShadowDrag=328, swSketchShowSplineOuterComb=346, swSketchAcceptNumericInput=372, swAddDimensionsToSketchEntity=440, swAutoNormalToSketchMode=477, swDrawingDisplaySketchHatchBehindGeometry=518, swSketchCreateDimensionOnlyWhenEntered=520, swDrawingDisplaySketchPicturesOnSheetBehindGeometry=525, swWarnStartingSketchInContextAssembly=540, swSketchAddConstToRectEntity=584, swSketchAddConstLineDiagonalType=585, swImportSLDXMLImportSketchData=591, swImportSLDXMLImportMechanismSketchObjectsAsBlocks=592, swHideShowSketchDimensions=616, swScaleSketchOnFirstDimension=642, swShadedSketchContours=650, swDisplaySketchPlanes=664, swSketchTurnOffAutomaticSolveModeAndUndo=693, swImportUnconsumedSketchesAndCurves=698, swIncludeSketchData=776, swSketchPreviewDimensionOnSelect=794, swSketchSuppressedDimProfileErrorOption=800, swSheetMetalDimensionFlangeSketch=811
+=== 3 sw_api_docs {"query": "enum:swUserPreferenceToggle_e:*Dim*Val*", "max_lines": 120}  (0.0 s)
+swUserPreferenceToggle_e: swInputDimValOnCreate=10
+=== 4 sw_api_docs {"query": "enum:swAutodimEntities_e", "max_lines": 120}  (0.0 s)
+swAutodimEntities_e: swAutodimEntitiesBasedOnPreselect=0, swAutodimEntitiesAll=1, swAutodimEntitiesSelected=2
+=== 5 sw_api_docs {"query": "enum:swAutodimScheme_e", "max_lines": 120}  (0.0 s)
+swAutodimScheme_e: swAutodimSchemeBaseline=1, swAutodimSchemeOrdinate=2, swAutodimSchemeChain=3, swAutodimSchemeCenterline=4
+=== 6 sw_api_docs {"query": "enum:swAutodimHorizontalPlacement_e", "max_lines": 120}  (0.0 s)
+swAutodimHorizontalPlacement_e: swAutodimHorizontalPlacementAbove=1, swAutodimHorizontalPlacementBelow=-1
+=== 7 sw_api_docs {"query": "enum:swAutodimVerticalPlacement_e", "max_lines": 120}  (0.0 s)
+swAutodimVerticalPlacement_e: swAutodimVerticalPlacementRight=1, swAutodimVerticalPlacementLeft=-1
+=== 8 sw_api_docs {"query": "enum:swAutodimStatus_e", "max_lines": 120}  (0.0 s)
+swAutodimStatus_e: swAutodimStatusSuccess=0, swAutodimStatusBadOptionValue=1, swAutodimStatusNoActiveDoc=2, swAutodimStatusDocTypeNotSupported=3, swAutodimStatusNoActiveSketch=4, swAutodimStatus3DSketchNotSupported=5, swAutodimStatusSketchIsEmpty=6, swAutodimStatusSketchIsOverDefined=7, swAutodimStatusNoEntities=8, swAutodimStatusEntitiesNotValid=9, swAutodimStatusCenterlineNotAllowed=10, swAutodimStatusDatumNotSupplied=11, swAutodimStatusDatumNotUnique=12, swAutodimStatusDatumNotValidType=13, swAutodimStatusDatumLineNotCenterline=14, swAutodimStatusDatumLineNotVertical=15, swAutodimStatusDatumLineNotHorizontal=16, swAutodimStatusAlgorithmFailed=17, swAutodimStatusSketchNoSolutionFound=18
+=== 9 sw_api_docs {"query": "enum:swSketchCheckFeatureProfileUsage_e", "max_lines": 120}  (0.0 s)
+swSketchCheckFeatureProfileUsage_e: swSketchCheckFeature_UNSET=0, swSketchCheckFeature_BASEEXTRUDE=1, swSketchCheckFeature_BASEEXTRUDETHIN=2, swSketchCheckFeature_BOSSEXTRUDE=3, swSketchCheckFeature_BOSSEXTRUDETHIN=4, swSketchCheckFeature_SURFACEEXTRUDE=5, swSketchCheckFeature_BASEREVOLVE=6, swSketchCheckFeature_BASEREVOLVETHIN=7, swSketchCheckFeature_BOSSREVOLVE=8, swSketchCheckFeature_BOSSREVOLVETHIN=9, swSketchCheckFeature_SURFACEREVOLVE=10, swSketchCheckFeature_CUTEXTRUDE=11, swSketchCheckFeature_CUTEXTRUDETHIN=12, swSketchCheckFeature_CUTREVOLVE=13, swSketchCheckFeature_CUTREVOLVETHIN=14, swSketchCheckFeature_SWEEPSECTION=15, swSketchCheckFeature_SURFACESWEEPSECTION=16, swSketchCheckFeature_SWEEPPATHORGUIDE=17, swSketchCheckFeature_LOFTSECTION=18, swSketchCheckFeature_SURFACELOFTSECTION=19, swSketchCheckFeature_LOFTGUIDE=20, swSketchCheckFeature_RIBSECTION=21, swSketchCheckFeature_SHEETMETAL_BASEFLANGE=22, swSketchCheckFeature_MOLD_PARTINGSURFACES=23
+=== 10 sw_api_docs {"query": "enum:swSketchCheckFeatureStatus_e", "max_lines": 120}  (0.0 s)
+swSketchCheckFeatureStatus_e: swSketchCheckFeatureStatus_OK=0, swSketchCheckFeatureStatus_EntXEnt=1, swSketchCheckFeatureStatus_EntXSelf=2, swSketchCheckFeatureStatus_EntUnspecBad=3, swSketchCheckFeatureStatus_ThreeEnts=4, swSketchCheckFeatureStatus_EmptySketch=5, swSketchCheckFeatureStatus_WrongOpen=6, swSketchCheckFeatureStatus_WrongManyContours=7, swSketchCheckFeatureStatus_ZeroLengthEnt=8, swSketchCheckFeatureStatus_ManyOpen=9, swSketchCheckFeatureStatus_NoOpen=10, swSketchCheckFeatureStatus_MixedContours=11, swSketchCheckFeatureStatus_CturXCtur=12, swSketchCheckFeatureStatus_DisjCturs=13, swSketchCheckFeatureStatus_OpenWantClosed=14, swSketchCheckFeatureStatus_ClosedWantOpen=15, swSketchCheckFeatureStatus_DoubleContainment=16, swSketchCheckFeatureStatus_MoreThanOneContour=17, swSketchCheckFeatureStatus_OneOpenContourExpected=18, swSketchCheckFeatureStatus_OneClosedContourExpected=19, swSketchCheckFeatureStatus_WantSingleOpenOrMultiClosedDisjoint=20, swSketchCheckFeatureStatus_NeedsAxis=21, swSketchCheckFeatureStatus_OpenOrUnclear=22, swSketchCheckFeatureStatus_ContourIntersectsCenterLine=23, swSketchCheckFeatureStatus_UnknownError=-1
+=== 11 sw_api_docs {"query": "enum:swSketchRelationEntityType_e", "max_lines": 120}  (0.0 s)
+No enum matches 'swSketchRelationEntityType_e'. Search with a bare word, for example 'EndCondition'.
+=== 12 sw_api_docs {"query": "SketchRelationEntity", "max_lines": 120}  (0.2 s)
+Enums: swSketchRelationEntityTypes_e
+=== 13 sw_api_docs {"query": "enum:swDimensionType_e", "max_lines": 120}  (0.0 s)
+swDimensionType_e: swDimensionTypeUnknown=0, swOrdinateDimension=1, swLinearDimension=2, swAngularDimension=3, swArcLengthDimension=4, swRadialDimension=5, swDiameterDimension=6, swHorOrdinateDimension=7, swVertOrdinateDimension=8, swZAxisDimension=9, swChamferDimension=10, swHorLinearDimension=11, swVertLinearDimension=12, swScalarDimension=13, swRadialLinearDimension=14, swDiametricLinearDimension=15, swAngularOrdinateDimension=16
+=== 14 sw_api_docs {"query": "enum:swDimensionParamType_e", "max_lines": 120}  (0.0 s)
+swDimensionParamType_e: swDimensionParamTypeDoubleLinear=0, swDimensionParamTypeDoubleAngular=1, swDimensionParamTypeInteger=2, swDimensionParamTypeUnknown=-1
+=== 15 sw_api_docs {"query": "enum:swSketchPointType_e", "max_lines": 120}  (0.0 s)
+swSketchPointType_e: swSketchPointType_Internal=0, swSketchPointType_User=1, swSketchPointType_Spline=2, swSketchPointType_Datum=3, swSketchPointType_VirtualSharp=4, swSketchPointType_Parabola=5, swSketchPointType_MidPoint=6, swSketchPointType_FramePoint=7, swSketchPointType_Origin=8, swSketchPointType_Ellipse=9, swSketchPointType_External=10, swSketchPointType_Unknown=-1
+=== 16 sw_api_docs {"query": "enum:swEquationConfigurationAppliedTo_e", "max_lines": 120}  (0.0 s)
+No enum matches 'swEquationConfigurationAppliedTo_e'. Search with a bare word, for example 'EndCondition'.
+=== 17 sw_api_docs {"query": "IModelDocExtension.*Orientation*", "max_lines": 120}  (0.0 s)
+No member matches IModelDocExtension.*Orientation*.
+=== 18 sw_api_docs {"query": "IModelView.*ZUp*", "max_lines": 120}  (0.0 s)
+No member matches IModelView.*ZUp*.
+=== 19 sw_api_docs {"query": "ZUp", "max_lines": 120}  (0.0 s)
+Nothing matches 'ZUp' in any interface, enum or member name.
+=== 20 sw_api_docs {"query": "UpAxis", "max_lines": 120}  (0.0 s)
+Enums: swViewOrientationUpAxisFlyout_e
+IModelView.UpAxisFlyout : int { get; set; }
+=== 21 sw_api_docs {"query": "ISketchSlot.*", "max_lines": 120}  (0.0 s)
+ISketchSlot.GetCenterPoint() : MathPoint
+ISketchSlot.GetCenterPointHandle() : SketchPoint
+ISketchSlot.GetSlotPoints() : object
+ISketchSlot.LengthType : int { get; set; }
+ISketchSlot.Width : double { get; set; }
+ISketchSlot.Length : double { get; set; }
+ISketchSlot.CenterArcDirection : int { get; }
+ISketchSlot.CreationType : int { get; }
+=== 22 sw_api_docs {"query": "ISketchLine.*", "max_lines": 120}  (0.0 s)
+ISketchLine.GetStartPoint() : object
+ISketchLine.IGetStartPoint() : double
+ISketchLine.GetEndPoint() : object
+ISketchLine.IGetEndPoint() : double
+ISketchLine.GetStartPoint2() : object
+ISketchLine.IGetStartPoint2() : SketchPoint
+ISketchLine.GetEndPoint2() : object
+ISketchLine.IGetEndPoint2() : SketchPoint
+ISketchLine.MakeInfinite() : bool
+ISketchLine.GetBendLineDirection() : int
+ISketchLine.Infinite : bool { get; }
+ISketchLine.Angle : double { get; set; }
+=== 23 sw_api_docs {"query": "ISketchArc.*", "max_lines": 120}  (0.0 s)
+ISketchArc.GetStartPoint() : object
+ISketchArc.IGetStartPoint() : double
+ISketchArc.GetEndPoint() : object
+ISketchArc.IGetEndPoint() : double
+ISketchArc.GetCenterPoint() : object
+ISketchArc.IGetCenterPoint() : double
+ISketchArc.IsCircle() : int
+ISketchArc.GetRotationDir() : int
+ISketchArc.GetStartPoint2() : object
+ISketchArc.IGetStartPoint2() : SketchPoint
+ISketchArc.GetEndPoint2() : object
+ISketchArc.IGetEndPoint2() : SketchPoint
+ISketchArc.GetCenterPoint2() : object
+ISketchArc.IGetCenterPoint2() : SketchPoint
+ISketchArc.GetRadius() : double
+ISketchArc.SetRadius(double Radius) : bool
+ISketchArc.GetNormalVector() : object
+ISketchArc.IGetNormalVector() : double
+=== 24 sw_api_docs {"query": "IFeature.Name", "max_lines": 120}  (0.0 s)
+IFeature.Name : string { get; set; }
+=== 25 sw_api_docs {"query": "IFeature.GetSpecificFeature2", "max_lines": 120}  (0.0 s)
+IFeature.GetSpecificFeature2() : object
+=== 26 sw_api_docs {"query": "IFeature.GetParents", "max_lines": 120}  (0.0 s)
+IFeature.GetParents() : object
+=== 27 sw_api_docs {"query": "IFeature.GetChildren", "max_lines": 120}  (0.0 s)
+IFeature.GetChildren() : object
+=== 28 sw_api_docs {"query": "IModelDocExtension.GetPersistReference3", "max_lines": 120}  (0.0 s)
+IModelDocExtension.GetPersistReference3(object DispObj) : object
+=== 29 sw_api_docs {"query": "IModelDocExtension.GetObjectByPersistReference3", "max_lines": 120}  (0.0 s)
+IModelDocExtension.GetObjectByPersistReference3(object PersistId, out int ErrorCode) : object
+=== 30 sw_api_docs {"query": "IModelDoc2.Parameter", "max_lines": 120}  (0.0 s)
+IModelDoc2.Parameter(string StringIn) : object
+=== 31 sw_api_docs {"query": "IRefPlane.*", "max_lines": 120}  (0.0 s)
+IRefPlane.GetRefPlaneParams() : object
+IRefPlane.IGetRefPlaneParams() : double
+IRefPlane.IGetBoundingBox() : MathPoint
+IRefPlane.IGetCornerPoints() : MathPoint
+IRefPlane.Transform : MathTransform { get; }
+IRefPlane.BoundingBox : object { get; }
+IRefPlane.CornerPoints : object { get; }
+=== 32 sw_api_docs {"query": "ISketch.GetReferenceEntity", "max_lines": 120}  (0.0 s)
+ISketch.GetReferenceEntity(ref int LEntityType) : object
+=== 33 sw_api_docs {"query": "IFeatureManager.InsertRefPlane", "max_lines": 120}  (0.0 s)
+IFeatureManager.InsertRefPlane(int FirstConstraint, double FirstConstraintAngleOrDistance, int SecondConstraint, double SecondConstraintAngleOrDistance, int ThirdConstraint, double ThirdConstraintAngleOrDistance) : object
+=== 34 sw_api_docs {"query": "IFeatureManager.FeatureRevolve2", "max_lines": 120}  (0.0 s)
+IFeatureManager.FeatureRevolve2(bool SingleDir, bool IsSolid, bool IsThin, bool IsCut, bool ReverseDir, bool BothDirectionUpToSameEntity, int Dir1Type, int Dir2Type, double Dir1Angle, double Dir2Angle, bool OffsetReverse1, bool OffsetReverse2, double OffsetDistance1, double OffsetDistance2, int ThinType, double ThinThickness1, double ThinThickness2, bool Merge, bool UseFeatScope, bool UseAutoSelect) : Feature
+=== 35 sw_api_docs {"query": "IPartDoc.GetEntityByName", "max_lines": 120}  (0.0 s)
+IPartDoc.GetEntityByName(string Name, int EntityType) : object
+=== 36 sw_api_docs {"query": "IPartDoc.SetEntityName", "max_lines": 120}  (0.0 s)
+IPartDoc.SetEntityName(object Entity, string StringValue) : bool
+=== 37 sw_api_docs {"query": "IModelDocExtension.ToolsCheckInterference2", "max_lines": 120}  (0.0 s)
+No member matches IModelDocExtension.ToolsCheckInterference2. Similar: ToolboxPartType
+=== 38 sw_api_docs {"query": "InterferenceDetection", "max_lines": 120}  (0.0 s)
+Types: IInterferenceDetectionMgr, InterferenceDetectionMgr
+IAssemblyDoc.InterferenceDetectionManager : InterferenceDetectionMgr { get; }
+=== 39 sw_api_docs {"query": "IModelDoc2.ClosestDistance", "max_lines": 120}  (0.0 s)
+IModelDoc2.ClosestDistance(object Object1, object Object2, out object Point1, out object Point2) : double
+39 steps, 0 failed expectations
