@@ -233,7 +233,7 @@ namespace SwMcp
             if (s.Type != 3) sb.Append("  features: " + s.Features.Count + ", sketches: " + s.SketchCount + (s.LooseSketches.Count > 0 ? " (" + s.LooseSketches.Count + " not fully defined: " + string.Join("; ", s.LooseSketches.ToArray()) + ")" : s.SketchCount > 0 ? " (all fully defined)" : "") + "\n");
             sb.Append("  rebuild problems: " + (s.Problems.Count == 0 ? "none" : string.Join("; ", s.Problems.ToArray())) + "\n");
             if (s.Type != 3 && s.LengthUnit > 0)
-                sb.Append("  UNITS: this document's length unit is " + UnitName(s.LengthUnit) + ", not mm. The library's parameters are written and read in mm (DESIGN Z1): on a document this server made, sw_session {\"action\": \"units_mm\"} sets MMGS; geometry does not move.\n");
+                sb.Append("  UNITS: this document's length unit is " + UnitName(s.LengthUnit) + ", not mm. The library's parameters are written and read in mm: on a document this server made, sw_session {\"action\": \"units_mm\"} sets MMGS; geometry does not move.\n");
             return sb.ToString();
         }
 

@@ -109,7 +109,7 @@ namespace SwLib
             object first = null, object last = null, object length = null, object bottomEdge = null, bool reverse = false)
         {
             const string call = "Ft.LineBore";
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc);
+            IModelDoc2 doc = Ctx.WriteModel("Ft.LineBore"); NoOpenSketch(doc);
             Sk.CheckFeatureName(doc, name, "line bore"); Sk.CheckFeatureName(doc, name + " seed", "line bore seed"); Sk.CheckFeatureName(doc, name + " sketch", "line bore sketch");
             double[] n, centre, fa, fb, fd; double thick;
             IFace2 face = BoreFace(panelFace, call, out n, out centre, out thick);
@@ -188,7 +188,7 @@ namespace SwLib
             bool both = true, bool reverse = false)
         {
             const string call = "Ft.HingeCup";
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc);
+            IModelDoc2 doc = Ctx.WriteModel("Ft.HingeCup"); NoOpenSketch(doc);
             Sk.CheckFeatureName(doc, name, "hinge cup"); Sk.CheckFeatureName(doc, name + " sketch", "hinge cup sketch");
             double[] n, centre, ea, eb, ed; double thick;
             IFace2 fc = BoreFace(face, call, out n, out centre, out thick);

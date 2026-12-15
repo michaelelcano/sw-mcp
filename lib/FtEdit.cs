@@ -28,7 +28,7 @@ namespace SwLib
         // Different edges for a fillet or chamfer: Ft.Delete it and make it again (edges are picked on the model without it).
         public static IFeature Edit(string name, FtEnd end = null, bool? reverse = null, object angle = null, object radius = null, object distance = null, object edges = null)
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc);
+            IModelDoc2 doc = Ctx.WriteModel("Ft.Edit"); NoOpenSketch(doc);
             IFeature f = Existing(doc, name); string type = f.GetTypeName2();
             if (edges != null) Ctx.Fail("Ft.Edit does not change edges: Ft.Delete(\"" + name + "\") and make it again with the new edges, picked on the model without it (it keeps no links that Delete does not report)");
             double before = Volume(doc); List<string> did = new List<string>();
@@ -61,6 +61,10 @@ namespace SwLib
                 if (distance != null) did.Add(SetOwn(doc, f, "distance", distance, 0));
                 if (angle != null) did.Add(SetOwn(doc, f, "angle", angle, 1));
             }
+            else if (type == Sm.TypeEdgeFlange || Sm.SketchBendTypes.Contains(type))
+                Ctx.Fail("'" + name + "' is " + (type == Sm.TypeEdgeFlange ? "an edge flange" : "a sketched bend") + ": Ft.EditFlange(\"" + name + "\", length, angle, position) changes it (Ft.Edit changes extrudes, cuts, revolves, fillets and chamfers)");
+            else if (type == Sm.TypeBaseFlange)
+                Ctx.Fail("'" + name + "' is a base flange: its thickness and bend radius are the parameters sm_t and sm_r; change them (Par.Set or sw_parameters) and run Sm.Sync()");
             else Ctx.Fail("Ft.Edit does not edit a " + type + " ('" + name + "') yet: extrudes, cuts, revolves, fillets and chamfers");
 
             if (did.Count == 0) Ctx.Fail("nothing to change in '" + name + "': pass " + (isExtrude ? "end or reverse" : isRevolve ? "angle or reverse" : type == "Fillet" ? "radius" : "distance or angle"));
@@ -179,7 +183,7 @@ namespace SwLib
         // Moves the rollback bar to just above the feature: it and everything after it are rolled back, and new features go in there.
         public static void RollTo(string before)
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc);
+            IModelDoc2 doc = Ctx.WriteModel("Ft.RollTo"); NoOpenSketch(doc);
             if (doc.GetType() != 1) Ctx.Fail("Ft.RollTo works in parts only");
             IFeature f = Existing(doc, before);
             int at = TreePos(doc, f.Name);
@@ -207,7 +211,7 @@ namespace SwLib
         // Moves the rollback bar to the end of the tree: every feature is in play again.
         public static void RollToEnd()
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc);
+            IModelDoc2 doc = Ctx.WriteModel("Ft.RollToEnd"); NoOpenSketch(doc);
             List<string> was = RolledBack(doc);
             int where = FtEnum("swMoveRollbackBarTo_e", "swMoveRollbackBarToEnd", 1);
             string err; FtCall(doc.FeatureManager, "EditRollback", out err, where, "");
@@ -223,7 +227,7 @@ namespace SwLib
         // a feature it is built on, nor below one built on it: both are refused and named.
         public static void MoveAfter(string name, string after)
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc);
+            IModelDoc2 doc = Ctx.WriteModel("Ft.MoveAfter"); NoOpenSketch(doc);
             IFeature f = Existing(doc, name), a = Existing(doc, after);
             if (string.Equals(f.Name, a.Name, StringComparison.OrdinalIgnoreCase)) Ctx.Fail("Ft.MoveAfter: '" + name + "' cannot move after itself");
             int pf = TreePos(doc, f.Name), pa = TreePos(doc, a.Name);
@@ -259,7 +263,7 @@ namespace SwLib
         // read from the tree (FolderOf): IFeature.GetOwnerFeature gives no folder for a filed feature (P35).
         public static void Folder(string folder, params string[] features)
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc);
+            IModelDoc2 doc = Ctx.WriteModel("Ft.Folder"); NoOpenSketch(doc);
             if (string.IsNullOrEmpty(folder) || folder.Trim() != folder || folder.IndexOfAny(new char[] { '@', '/', '\\', ':', '"' }) >= 0) Ctx.Fail("Ft.Folder: '" + folder + "' is not a folder name (no leading or trailing spaces, no @ / \\ : \")");
             if (features == null || features.Length == 0) Ctx.Fail("Ft.Folder(\"" + folder + "\"): name the features to file");
             List<IFeature> fs = new List<IFeature>();
@@ -418,7 +422,7 @@ namespace SwLib
         // text again changes nothing, so a build script can run again.
         public static IComment Note(string feature, string text, bool replace = false)
         {
-            IModelDoc2 doc = Ctx.Model();
+            IModelDoc2 doc = Ctx.WriteModel("Ft.Note");
             if (string.IsNullOrWhiteSpace(text)) Ctx.Fail("Ft.Note needs the note's text (why the feature is the way it is)");
             IFeature f = Sk.Feature(doc, feature);
             if (f == null) Ctx.Fail("Ft.Note: no feature named '" + feature + "'");

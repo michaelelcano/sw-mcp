@@ -15,6 +15,7 @@ if host.WINDOWS:
 REF = ntpath.join(DIR, "guard_ref.SLDPRT")
 ASM = ntpath.join(WORK, "t07_asm.SLDASM")
 ASM_COPY = ntpath.join(WORK, "t07_asm_copy.SLDASM")
+host.require(SRC, "tests/t01_build_part.py")
 if host.WINDOWS:
     shutil.copyfile(SRC, REF)
     for p in (ASM, ASM_COPY):

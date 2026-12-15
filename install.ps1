@@ -1,16 +1,19 @@
 # Installs sw-mcp for the Windows user who runs SOLIDWORKS (docs/DESIGN.md H4 and 4.14). Run it from the source folder, in a normal
 # PowerShell (never elevated), as that user:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 [-InstallDir <folder>] [-HostName <name>]
-#       [-ProjectRoot <folder>] [-WorkDir <folder>] [-VendorRoot <folder>] [-RegisterClaude]
+#       [-ProjectRoot <folder>] [-WorkDir <folder>] [-VendorRoot <folder>] [-LockedFlags <flag,flag>] [-SwRedist <folder>]
+#       [-RegisterClaude]
 #
 # In order:
 #   1. Refuses to run elevated (see Test-Elevated below).
-#   2. Runs build.ps1 -Out <InstallDir>. The default InstallDir is %USERPROFILE%\sw-mcp, the same as build.ps1's.
+#   2. Runs build.ps1 -Out <InstallDir> (and -SwRedist when given: the SOLIDWORKS api\redist folder, for an install that is not
+#      under Program Files). The default InstallDir is %USERPROFILE%\sw-mcp, the same as build.ps1's.
 #   3. Writes <InstallDir>\sw-mcp.json with the values given here and nothing else: -HostName -> host, -ProjectRoot -> project_root,
-#      -WorkDir -> work_dir, -VendorRoot -> vendor_root. These are keys src/HostConfig.cs reads; a key left out keeps
-#      the server's default, and an SWMCP_* environment variable overrides the file. Values are written as given, so a %VARIABLE% in
-#      them is expanded by the server. An existing sw-mcp.json that differs is copied to sw-mcp.json.bak-<time> first. With no value
-#      given, an existing sw-mcp.json is left as it is and none is written when there is none.
+#      -WorkDir -> work_dir, -VendorRoot -> vendor_root, -LockedFlags -> locked_flags. These are keys src/HostConfig.cs reads; a key
+#      left out keeps the server's default, and an SWMCP_* environment variable overrides the file (locked_flags has none). Values
+#      are written as given, so a %VARIABLE% in them is expanded by the server. An existing sw-mcp.json that differs is copied to
+#      sw-mcp.json.bak-<time> first, with a warning naming any key of it the new file leaves out. With no value given, an existing
+#      sw-mcp.json is left as it is and none is written when there is none.
 #   4. Prints whether the in-process host is registered (sw-mcp.exe hostinfo) and the one elevated command you run yourself:
 #      register-host.ps1 -Dll <InstallDir>\SwMcpHost.dll (build.ps1 copies register-host.ps1 beside sw-mcp.exe).
 #   5. With -RegisterClaude only: runs install.py --exe <InstallDir>\sw-mcp.exe, which adds the user-scope server "sw-mcp" to
@@ -26,6 +29,8 @@ param(
   [string]$ProjectRoot,   # project_root: the folder where sw_session deliver puts finished projects (default: Documents\sw-mcp-projects)
   [string]$WorkDir,       # work_dir: scratch parts, checkpoints, sw_export's overwrite rule (default: %USERPROFILE%\sw-mcp-work)
   [string]$VendorRoot,    # vendor_root: where vendor STEP files and their converted parts go (default: <work_dir>\vendor-library)
+  [string[]]$LockedFlags, # locked_flags: client flags this host refuses (user_file_ok, allow_out_of_process_sketch, discard_user_changes, or all), comma separated
+  [string]$SwRedist,      # passed to build.ps1: the SOLIDWORKS interop folder when it is not under Program Files (default: the newest found there)
   [switch]$RegisterClaude # also register sw-mcp with the MCP client through install.py
 )
 $ErrorActionPreference = 'Stop'
@@ -95,8 +100,13 @@ $cfg = Join-Path $InstallDir 'sw-mcp.json'
 "sw-mcp install: source $srcFull, install folder $InstallDir, Windows user $env:USERNAME"
 
 # ---- 2. build
-"`n== build.ps1 -Out $InstallDir"
-try { & (Join-Path $src 'build.ps1') -Out $InstallDir }
+$buildArgs = @{ Out = $InstallDir }
+if ($SwRedist) {
+  if (-not (Test-Path -LiteralPath $SwRedist -PathType Container)) { Fail-Install "-SwRedist $SwRedist is not a folder. Nothing was done." }
+  $buildArgs['SwRedist'] = $SwRedist
+}
+"`n== build.ps1 -Out $InstallDir$(if ($buildArgs.ContainsKey('SwRedist')) { " -SwRedist $SwRedist" })"
+try { & (Join-Path $src 'build.ps1') @buildArgs }
 catch { Fail-Install "build.ps1 failed: $($_.Exception.Message). sw-mcp.json was not written and nothing was registered." }
 if (-not (Test-Path -LiteralPath $exe)) { Fail-Install "build.ps1 finished but $exe is missing. Nothing else was done." }
 
@@ -119,9 +129,19 @@ if ($PSBoundParameters.ContainsKey('WorkDir')) {
   if ($WorkDir.Trim() -eq '') { Fail-Install '-WorkDir is empty; sw-mcp.json was not written.' }
   $lines.Add('  "work_dir": ' + (ConvertTo-JsonText $WorkDir.Trim() '-WorkDir'))
 }
+if ($PSBoundParameters.ContainsKey('LockedFlags')) {
+  # powershell -File passes "a,b" as one string, so the names are split here; the server checks them again (case matters)
+  $flags = @($LockedFlags | ForEach-Object { $_ -split '[,;]' } | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
+  $flagNames = 'user_file_ok', 'allow_out_of_process_sketch', 'discard_user_changes', 'all'
+  $badFlags = @($flags | Where-Object { $flagNames -cnotcontains $_ })
+  if ($flags.Count -eq 0 -or $badFlags.Count -gt 0) {
+    Fail-Install ("-LockedFlags takes " + ($flagNames -join ', ') + ", comma separated" + $(if ($badFlags.Count -gt 0) { "; not " + ($badFlags -join ', ') } else { "" }) + ". sw-mcp.json was not written.")
+  }
+  $lines.Add('  "locked_flags": [' + (($flags | ForEach-Object { ConvertTo-JsonText $_ '-LockedFlags' }) -join ', ') + ']')
+}
 if ($lines.Count -eq 0) {
-  if (Test-Path -LiteralPath $cfg) { "No -HostName, -ProjectRoot, -WorkDir or -VendorRoot given: the existing sw-mcp.json is kept as it is:"; Get-Content -LiteralPath $cfg | ForEach-Object { "  $_" } }
-  else { "No -HostName, -ProjectRoot, -WorkDir or -VendorRoot given: no sw-mcp.json written; the server uses its defaults." }
+  if (Test-Path -LiteralPath $cfg) { "No -HostName, -ProjectRoot, -WorkDir, -VendorRoot or -LockedFlags given: the existing sw-mcp.json is kept as it is:"; Get-Content -LiteralPath $cfg | ForEach-Object { "  $_" } }
+  else { "No -HostName, -ProjectRoot, -WorkDir, -VendorRoot or -LockedFlags given: no sw-mcp.json written; the server uses its defaults." }
 } else {
   $json = "{`r`n" + ($lines -join ",`r`n") + "`r`n}`r`n"
   try { $null = ConvertFrom-Json $json } catch { Fail-Install "the sw-mcp.json text is not valid JSON ($($_.Exception.Message)); nothing was written." }
@@ -131,6 +151,11 @@ if ($lines.Count -eq 0) {
       $bak = $cfg + '.bak-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
       Copy-Item -LiteralPath $cfg -Destination $bak
       "The old sw-mcp.json is kept as $bak"
+      # a key of the old file that the new one leaves out goes back to its default: locked_flags would unlock its flags
+      $oldKeys = @(); try { $oldKeys = @((ConvertFrom-Json $old).PSObject.Properties | ForEach-Object { $_.Name }) } catch { }
+      $newKeys = @((ConvertFrom-Json $json).PSObject.Properties | ForEach-Object { $_.Name })
+      $dropped = @($oldKeys | Where-Object { $newKeys -notcontains $_ })
+      if ($dropped.Count -gt 0) { Write-Warning ("the new sw-mcp.json leaves out " + ($dropped -join ', ') + " of the old one, so the server's default applies; pass them again to keep them (the old file is $bak)") }
     }
   }
   [IO.File]::WriteAllText($cfg, $json, (New-Object Text.UTF8Encoding $false)) # UTF-8 without a BOM: tests/host.py reads it too

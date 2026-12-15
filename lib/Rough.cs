@@ -310,7 +310,7 @@ namespace SwLib
                             SkLine l = Line(p1[0], p1[1], p2[0], p2[1]); if (here.Count > 0) JoinAt(l, true, EndOf(here[here.Count - 1])); here.Add(l);
                         }
                         if (loop && here.Count > 1) JoinAt(here[here.Count - 1], false, StartOf(here[0]));
-                        m.Notes.Add(g.Id + " (" + g.Kind + ") traced as " + here.Count + " lines through " + (g.Kind == "spline" ? "its fit points" : "points along it") + ": smooth it with arcs, or keep it, by intent (M7)");
+                        m.Notes.Add(g.Id + " (" + g.Kind + ") traced as " + here.Count + " lines through " + (g.Kind == "spline" ? "its fit points" : "points along it") + ": smooth it with arcs, or keep it, by intent");
                     }
                 }
                 else Ctx.Fail(g.Id + " is a " + g.Kind + ": Trace draws lines, arcs, circles, splines and ellipses");
@@ -419,7 +419,7 @@ namespace SwLib
         // custom property swmcp_rough:<new name> = "purpose <p>; kept <date>; was <old name>; fingerprint <key>". Returns the new name.
         public static string Keep(string sketch, string purpose)
         {
-            IModelDoc2 doc = Ctx.Model();
+            IModelDoc2 doc = Ctx.WriteModel("Rough.Keep");
             if (doc.GetType() != 1) Ctx.Fail("Rough.Keep works in parts only");
             if (doc.SketchManager.ActiveSketch != null) Ctx.Fail("a sketch is still open: Close() it first");
             string p = (purpose ?? "").Trim();
@@ -430,7 +430,7 @@ namespace SwLib
             if (t != "ProfileFeature" && t != "3DProfileFeature") Ctx.Fail("'" + f.Name + "' is a " + t + ", not a sketch");
             List<string> users = new List<string>();
             try { object[] ch = f.GetChildren() as object[]; if (ch != null) foreach (object o in ch) { IFeature cf = o as IFeature; if (cf != null) users.Add(cf.Name); } } catch { }
-            if (users.Count > 0) Ctx.Fail("'" + f.Name + "' is used by " + string.Join(", ", users.Select(x => "'" + x + "'").ToArray()) + ": a sketch a feature is built from is not kept as a rough sketch (M6). Ask the user first; to adopt it, draw the profile in a new sketch (Rough.Read, s.Trace) and re-profile that feature only when the user asks.");
+            if (users.Count > 0) Ctx.Fail("'" + f.Name + "' is used by " + string.Join(", ", users.Select(x => "'" + x + "'").ToArray()) + ": a sketch a feature is built from is not kept as a rough sketch, since keeping it would rename and hide what the feature uses. Ask the user first; to adopt it, draw the profile in a new sketch (Rough.Read, s.Trace) and re-profile that feature only when the user asks.");
 
             string old = f.Name, name = "Rough " + p;
             if (!string.Equals(old, name, StringComparison.OrdinalIgnoreCase))

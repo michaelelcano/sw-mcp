@@ -243,7 +243,7 @@ def read_checks():
     """sw_inspect sketch detail adopt on the user's sketch as drawn (t18 and T5); captures nothing."""
     return [
         ("expect_error", False),
-        ("expect", "adopt (D8, read only: nothing below is applied to the sketch); fingerprint "),
+        ("expect", "adopt (read only: nothing below is applied to the sketch); fingerprint "),
         ("expect", "(a) on Front Plane"),
         ("expect", "1 open chain, 0 closed loops"),
         ("expect", "open chain of 6 segments"),

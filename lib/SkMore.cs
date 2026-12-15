@@ -20,7 +20,7 @@ namespace SwLib
         {
             if (!Ctx.InHost) Ctx.Fail("Sk.Edit runs only inside SOLIDWORKS: the in-process host is not loaded (see sw_status). A sketch must never stay open between two calls.");
             if (Active != null && !Active.Closed) Ctx.Fail("sketch '" + Active.Name + "' is still open: Close() it before editing another");
-            ISldWorks app = Ctx.App; IModelDoc2 doc = Ctx.Model();
+            ISldWorks app = Ctx.App; IModelDoc2 doc = Ctx.WriteModel("Sk.Edit");
             if (doc.GetType() != 1) Ctx.Fail("Sk.Edit works in parts only");
             CheckPrefs(app);
             if (doc.SketchManager.ActiveSketch != null) Ctx.Fail("a sketch is already open in this document");
@@ -448,7 +448,33 @@ namespace SwLib
             HashSet<string> left = new HashSet<string>(DisplayDims().Select(DimFull).Where(x => x != null).Select(SkRead.ShortName), StringComparer.OrdinalIgnoreCase);
             List<SkDim> gone = Dims.Where(d => !left.Contains(d.FullName)).ToList();
             foreach (SkDim d in gone) { Par.Unbind(d.FullName); Dims.Remove(d); }
-            Ctx.Print("Deleted " + id + (gone.Count > 0 ? " and its dimension(s) " + string.Join(", ", gone.Select(d => d.Name).ToArray()) : "") + "; the sketch is " + SkRead.StatusName(S.GetConstrainedStatus()) + ".");
+            Ctx.Print("Deleted " + id + (gone.Count > 0 ? " and its dimension(s) " + string.Join(", ", gone.Select(d => d.Name).ToArray()) : "") + "; the sketch is " + SkRead.StatusName(S.GetConstrainedStatus()) + "." +
+                (Editing && sg != null ? " Later features and sketches that referenced the edge or face it made lose that reference (PROBES P98): to change a segment, draw its successor and s.Replace(old, new)." : ""));
+        }
+
+        // Replaces a segment with another one drawn in this sketch (Replace Entity, SketchReplace2; PROBES P98). Later features and
+        // sketches that referenced the edge or face the old segment made keep their references, now on the new one; delete and redraw
+        // breaks them (5 of 8 relations dangled in P98). Dimensions on the old segment stay, on the new one; the old segment's own
+        // relations (horizontal, tangent, ...) go with it and are listed: add back the ones that still hold. Draw the successor on the
+        // old one's end points when they stay (s.Line(old.Start, old.End)) so the profile stays joined.
+        public void Replace(SkSeg old, SkSeg with)
+        {
+            DrawMode();
+            if (old == null || with == null) Ctx.Fail("Replace needs the segment to replace and the segment that takes its place");
+            if (ReferenceEquals(old, with)) Ctx.Fail("Replace: " + old.Id + " cannot replace itself");
+            if (!Segs.Contains(old) || !Segs.Contains(with)) Ctx.Fail("Replace takes two segments of this sketch ('" + Name + "')");
+            string oldId = old.Id; List<string> before = Keys();
+            Doc.ClearSelection2(true);
+            bool a = old.Seg.Select4(false, null), b = with.Seg.Select4(true, null);
+            if (!a || !b) { Doc.ClearSelection2(true); Ctx.Fail("could not select " + oldId + " and " + with.Id + " to replace one with the other"); }
+            bool ok = Sm.SketchReplace2(false, false); Doc.ClearSelection2(true);
+            if (!ok) Ctx.Fail("SOLIDWORKS refused to replace " + oldId + " with " + with.Id + " (SketchReplace2)");
+            Segs.Remove(old);
+            List<string> after = Keys();
+            List<string> lost = before.Where(k => k.Contains(oldId) && !after.Contains(k.Replace(oldId, with.Id))).ToList();
+            Ctx.Print("Replaced " + oldId + " with " + with.Id + ": what later features and sketches referenced on " + oldId + " now references " + with.Id +
+                (lost.Count > 0 ? "; relations that went with " + oldId + ": " + string.Join("; ", lost.Select(k => { int c = k.IndexOf(':'), t; return c > 0 && int.TryParse(k.Substring(0, c), out t) ? SkRead.RelName(t) + " " + k.Substring(c + 1).Trim().TrimEnd(',') : k; }).ToArray()) + " (add back the ones that still hold)" : "") +
+                "; the sketch is " + SkRead.StatusName(S.GetConstrainedStatus()) + ".");
         }
 
         // Deletes the relation of that kind (as sw_inspect prints it: "horizontal", "coincident", "tangent", ...) on exactly these

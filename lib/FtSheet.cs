@@ -40,7 +40,7 @@ namespace SwLib
 
     public static partial class Ft
     {
-        // swSketchCheckFeature_SHEETMETAL_BASEFLANGE (docs/api-reference-sketch-params.txt): one contour, open or closed.
+        // swSketchCheckFeature_SHEETMETAL_BASEFLANGE (sw_api_docs): one contour, open or closed.
         const int SmUseBaseFlange = 22;
         const int SmBaseFlangeDef = 34, SmSketchBendDef = 35;   // swFeatureNameID_e.swFmBaseFlange, swFmSketchBend (PROBES P39, P39b)
         // Selection marks for the flange edges, the bend-line sketch and the fixed face. UNCONFIRMED (P39): 0 is a guess; the probe
@@ -104,7 +104,7 @@ namespace SwLib
             if (hit == null) hit = dims.FirstOrDefault(fits);
             if (hit == null)
             {
-                if (must) Ctx.Fail("the " + KindName(kind) + " dimension " + Ctx.N(value) + " of '" + f.Name + "' was not found; its dimensions and its sub-features' are: " + DimList(dims) + " (UNCONFIRMED: P39 lists them)");
+                if (must) Ctx.Fail("the " + KindName(kind) + " dimension " + Ctx.N(value) + " of '" + f.Name + "' was not found; its dimensions and its sub-features' are: " + DimList(dims));
                 return null;
             }
             hit.Taken = true; string owner = Owner(hit); hit.D.Name = name; string full = name + "@" + owner;
@@ -152,7 +152,7 @@ namespace SwLib
         // reverse puts the thickness on the other side of the sketch.
         public static IFeature BaseFlange(string name, object sketch, string thickness = "sm_t", string radius = "sm_r", string kFactor = "sm_k", object depth = null, bool reverse = false)
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "base flange");
+            IModelDoc2 doc = Ctx.WriteModel("Ft.BaseFlange"); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "base flange");
             IFeature skf = SketchOf(doc, sketch); ISketch sk = skf.GetSpecificFeature2() as ISketch;
             if (sk == null) Ctx.Fail("could not read the sketch '" + skf.Name + "'");
             int open = 0, closed = 0, use = sk.CheckFeatureUse(SmUseBaseFlange, ref open, ref closed);
@@ -191,7 +191,7 @@ namespace SwLib
             // R27: the Sheet-Metal feature holds thickness, radius and K from the base flange.
             IFeature smf = Sm.SheetOf(doc);
             double[] v = Sm.Values(smf);
-            if (!Sm.Same(v, t, r, k)) Ctx.Fail("'" + smf.Name + "' reads " + Sm.ValuesText(v[0], v[1], v[2], null, null, null) + " after the base flange, not " + Sm.ValuesText(t, r, k, thickness, radius, kFactor) + " (R27; P39 finds where the values live)" + Undo(doc, f));
+            if (!Sm.Same(v, t, r, k)) Ctx.Fail("'" + smf.Name + "' reads " + Sm.ValuesText(v[0], v[1], v[2], null, null, null) + " after the base flange, not " + Sm.ValuesText(t, r, k, thickness, radius, kFactor) + " (R27)" + Undo(doc, f));
             // Own dimensions. The depth of a formed section is linked; thickness and radius are named, never linked (4.5, R27).
             // PROBES P39: no display dimension holds thickness or radius; a formed section's depth is D2@<base flange>.
             List<OwnDim> dims = SheetDims(f, smf);
@@ -214,7 +214,7 @@ namespace SwLib
         // radius of its own, only with radiusWhy (R27, stored like a waiver). Edges go stale after a rebuild: pick them again.
         public static IFeature EdgeFlange(string name, object edges, object length, object angle = null, FtBendPosition position = null, FtLengthFrom lengthFrom = null, object radius = null, string radiusWhy = null)
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "edge flange");
+            IModelDoc2 doc = Ctx.WriteModel("Ft.EdgeFlange"); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "edge flange");
             if (Sm.OfType(doc, Sm.TypeSheetMetal).Count == 0) Ctx.Fail("this part has no sheet metal yet: Ft.BaseFlange first");
             List<object> es = EdgeList(edges, "an edge flange");
             if (es.Count != 1) Ctx.Fail("one edge per edge flange (PROBES P39e: the several-edge call returns null on this seat): make one flange per edge");
@@ -258,7 +258,7 @@ namespace SwLib
             pf.Name = pn;
             SkSketch s = Sk.Edit(pn);
             double[] a = s.FromModel(p1[0], p1[1], p1[2]), b = s.FromModel(p2[0], p2[1], p2[2]), c = s.FromModel(tc[0], tc[1], tc[2]);
-            if (Math.Abs(a[1] - b[1]) > 1e-6) Ctx.Fail("UNCONFIRMED: the " + on + " does not run along the profile sketch's x axis (sketch y " + Ctx.N(a[1]) + " and " + Ctx.N(b[1]) + "; PROBES P39d found it does)");
+            if (Math.Abs(a[1] - b[1]) > 1e-6) Ctx.Fail("the " + on + " does not run along the x axis of the profile sketch SOLIDWORKS made for it (sketch y " + Ctx.N(a[1]) + " and " + Ctx.N(b[1]) + "), as it did on every install tried (PROBES P39d), so the flange's side cannot be told; nothing was made from it");
             double side = c[1] - a[1];
             if (Math.Abs(side) < 1e-6) Ctx.Fail("could not tell which side of the " + on + " the sheet is on");
             double y2 = a[1] + (side > 0 ? -h : h);
@@ -325,7 +325,7 @@ namespace SwLib
         // flipSide bends the other way. radius: a radius of its own, only with radiusWhy (R27).
         public static IFeature SketchedBend(string name, object face, object lineSketch, object angle, FtBendPosition position = null, object fixedFace = null, bool flipSide = false, object radius = null, string radiusWhy = null)
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "sketched bend");
+            IModelDoc2 doc = Ctx.WriteModel("Ft.SketchedBend"); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "sketched bend");
             if (Sm.OfType(doc, Sm.TypeSheetMetal).Count == 0) Ctx.Fail("this part has no sheet metal yet: Ft.BaseFlange first");
             IFace2 on = face as IFace2; if (on == null) Ctx.Fail("face: the planar face the bend line is drawn on (Pick.Face, Pick.FaceAt)");
             IFeature skf = SketchOf(doc, lineSketch); ISketch sk = skf.GetSpecificFeature2() as ISketch;
@@ -392,7 +392,7 @@ namespace SwLib
         // or expression is linked, a number is set and the link (if any) refused as Ft.Edit does.
         public static IFeature EditFlange(string name, object length = null, object angle = null, FtBendPosition position = null)
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc);
+            IModelDoc2 doc = Ctx.WriteModel("Ft.EditFlange"); NoOpenSketch(doc);
             IFeature f = Existing(doc, name); string type = f.GetTypeName2();
             bool edge = type == Sm.TypeEdgeFlange, bend = Sm.SketchBendTypes.Contains(type);
             if (!edge && !bend) Ctx.Fail("'" + name + "' is a " + type + ": Ft.EditFlange edits edge flanges and sketched bends (Ft.Edit the rest)");
@@ -440,7 +440,7 @@ namespace SwLib
         public string Line()
         {
             return "Bend " + Order + " '" + Feature + "'" + (Id != null && Id != Feature ? " (" + Id + ")" : "") + ": " + (double.IsNaN(Angle) ? "angle ?" : Ctx.N(Angle) + " deg") + " " + Direction +
-                ", inside r " + Ctx.N(Radius) + " mm" + (RPlaceholder ? " (placeholder, M10)" : "") + ", K " + Ctx.N(K) + (KPlaceholder ? " (placeholder, M10)" : "") +
+                ", inside r " + Ctx.N(Radius) + " mm" + (RPlaceholder ? " (placeholder)" : "") + ", K " + Ctx.N(K) + (KPlaceholder ? " (placeholder)" : "") +
                 ": BA " + Ctx.N(Allowance) + " mm, BD " + Ctx.N(Deduction) + " mm; bend line " + Ctx.N(LineLength) + " mm; to the outer edges " + Ctx.N(ToEdgeA) + " mm and " + Ctx.N(ToEdgeB) + " mm";
         }
     }
@@ -496,11 +496,11 @@ namespace SwLib
             catch (Exception e) { err = "failed (" + Inner(e) + ")"; return null; }
         }
 
-        // A method through IDispatch; a missing member or a COM error fails, naming the probe that settles it.
+        // A method through IDispatch; a missing member or a COM error fails, naming the probe that recorded the member.
         internal static object Call(object o, string member, string probe, params object[] args)
         {
             string err; object r = TryCall(o, member, out err, args);
-            if (err != null) Ctx.Fail(member + " " + err + " (UNCONFIRMED: " + probe + " settles it)");
+            if (err != null) Ctx.Fail(member + " " + err + " (" + ApiDiffers(probe) + ")");
             return r;
         }
 
@@ -515,7 +515,7 @@ namespace SwLib
         internal static object Get(object o, string probe, params string[] names)
         {
             object v = TryGet(o, names);
-            if (v == null) Ctx.Fail("none of " + string.Join(", ", names) + " reads on this object (UNCONFIRMED: " + probe + " settles it)");
+            if (v == null) Ctx.Fail("none of " + string.Join(", ", names) + " reads on this object (" + ApiDiffers(probe) + ")");
             return v;
         }
 
@@ -530,7 +530,7 @@ namespace SwLib
         internal static string Put(object o, string probe, object value, params string[] names)
         {
             string n = TryPut(o, value, names);
-            if (n == null) Ctx.Fail("none of " + string.Join(", ", names) + " takes " + Convert.ToString(value, CultureInfo.InvariantCulture) + " (UNCONFIRMED: " + probe + " settles it)");
+            if (n == null) Ctx.Fail("none of " + string.Join(", ", names) + " takes " + Convert.ToString(value, CultureInfo.InvariantCulture) + " (" + ApiDiffers(probe) + ")");
             return n;
         }
 
@@ -542,7 +542,13 @@ namespace SwLib
                 int dot = c.IndexOf('.'); if (dot < 0) continue;
                 int v = Ft.FtEnum(c.Substring(0, dot), c.Substring(dot + 1), int.MinValue); if (v != int.MinValue) return v;
             }
-            Ctx.Fail(what + ": none of " + string.Join(", ", candidates) + " is in this interop (UNCONFIRMED: " + probe + " lists the enum)"); return 0;
+            Ctx.Fail(what + ": none of " + string.Join(", ", candidates) + " is in this interop (" + ApiDiffers(probe) + ")"); return 0;
+        }
+
+        // Why a late-bound sheet-metal member failed: this install's SOLIDWORKS API is not the one the library was tried on.
+        static string ApiDiffers(string probe)
+        {
+            return "this SOLIDWORKS version's API differs from the one the library was tried on, PROBES " + probe + "; use the feature's dialog in SOLIDWORKS, and report the version";
         }
 
         static double ToD(object o) { return Convert.ToDouble(o, CultureInfo.InvariantCulture); }
@@ -560,14 +566,14 @@ namespace SwLib
             if (text.IndexOfAny(new[] { 'E', 'e' }) >= 0) Ctx.Fail("SetIn writes plain decimals only (" + text + "): give it in mm with Par.Set");
             Par.Expr(name, text, note);
             double mm = Par.Get(name);
-            if (Math.Abs(mm - inches * 25.4) > 1e-6) Ctx.Fail("'" + name + "' = " + text + " reads " + Ctx.N(mm) + ", not " + Ctx.N(inches * 25.4) + " mm (P42): write it in mm with the inch value in the note, Par.Set(\"" + name + "\", " + Ctx.N(inches * 25.4) + ", \"" + Ctx.N(inches) + " in\")");
+            if (Math.Abs(mm - inches * 25.4) > 1e-6) Ctx.Fail("'" + name + "' = " + text + " reads " + Ctx.N(mm) + ", not " + Ctx.N(inches * 25.4) + " mm: write it in mm with the inch value in the note, Par.Set(\"" + name + "\", " + Ctx.N(inches * 25.4) + ", \"" + Ctx.N(inches) + " in\")");
             Ctx.Print("Parameter " + name + " = " + text + " (" + Ctx.N(mm) + " mm)" + (string.IsNullOrEmpty(note) ? "" : " '" + note) + ".");
         }
 
         internal static double ParValue(string name, string what)
         {
             if (string.IsNullOrEmpty(name)) Ctx.Fail("the " + what + " needs a parameter name (R27)");
-            if (Par.Find(name) < 0) Ctx.Fail("there is no parameter '" + name + "' for the " + what + ": add it first, for example Sm.SetIn(\"sm_t\", 0.25, \"plate\"), Par.Expr(\"sm_r\", \"\\\"sm_t\\\"\", \"placeholder, M10\"), Par.Expr(\"sm_k\", \"0.44\", \"placeholder, M10\") (R27)");
+            if (Par.Find(name) < 0) Ctx.Fail("there is no parameter '" + name + "' for the " + what + ": add it first, for example Sm.SetIn(\"sm_t\", 0.25, \"plate\"), Par.Expr(\"sm_r\", \"\\\"sm_t\\\"\", \"placeholder\"), Par.Expr(\"sm_k\", \"0.44\", \"placeholder\") (R27)");
             return Par.Get(name);
         }
 
@@ -575,7 +581,7 @@ namespace SwLib
         {
             if (!(t > 0)) Ctx.Fail("the thickness must be positive (" + Ctx.N(t) + " mm)");
             if (!(r >= 0)) Ctx.Fail("the bend radius must not be negative (" + Ctx.N(r) + " mm)");
-            if (!(k > 0 && k < 1)) Ctx.Fail("the K-factor is between 0 and 1 (" + Ctx.N(k) + "); air-bent mild steel is about 0.42 to 0.45 (M10)");
+            if (!(k > 0 && k < 1)) Ctx.Fail("the K-factor is between 0 and 1 (" + Ctx.N(k) + "); air-bent mild steel is about 0.42 to 0.45");
         }
 
         // A parameter still carrying the M10 placeholder: no note, or a note that says placeholder; for the radius also sm_r = "sm_t".
@@ -590,8 +596,8 @@ namespace SwLib
 
         internal static string ValuesText(double t, double r, double k, string tn, string rn, string kn)
         {
-            return "thickness " + Ctx.N(t) + " mm" + (tn != null ? " = " + tn : "") + ", bend radius " + Ctx.N(r) + " mm" + (rn != null ? " = " + rn + (Placeholder(rn, true) ? " (placeholder, M10)" : "") : "") +
-                ", K " + (double.IsNaN(k) ? "unread" : Ctx.N(k)) + (kn != null ? " = " + kn + (Placeholder(kn, false) ? " (placeholder, M10)" : "") : "");
+            return "thickness " + Ctx.N(t) + " mm" + (tn != null ? " = " + tn : "") + ", bend radius " + Ctx.N(r) + " mm" + (rn != null ? " = " + rn + (Placeholder(rn, true) ? " (placeholder)" : "") : "") +
+                ", K " + (double.IsNaN(k) ? "unread" : Ctx.N(k)) + (kn != null ? " = " + kn + (Placeholder(kn, false) ? " (placeholder)" : "") : "");
         }
 
         // ------------------------------------------------ the Sheet-Metal feature's values
@@ -612,40 +618,18 @@ namespace SwLib
         internal static IFeature SheetOf(IModelDoc2 doc)
         {
             List<IFeature> l = OfType(doc, TypeSheetMetal);
-            if (l.Count == 0) Ctx.Fail("no Sheet-Metal feature (type " + TypeSheetMetal + ") in this part (UNCONFIRMED: P39 prints the type names)");
+            if (l.Count == 0) Ctx.Fail("no Sheet-Metal feature (type " + TypeSheetMetal + ") in this part: is it sheet metal?");
             return l[l.Count - 1];
         }
 
         internal static IFeature FlatOf(IModelDoc2 doc)
         {
             List<IFeature> l = OfType(doc, TypeFlat);
-            if (l.Count == 0) Ctx.Fail("no Flat-Pattern feature (type " + TypeFlat + ") in this part: is it sheet metal? (UNCONFIRMED: P39 prints the type names)");
+            if (l.Count == 0) Ctx.Fail("no Flat-Pattern feature (type " + TypeFlat + ") in this part: is it sheet metal?");
             return l[l.Count - 1];
         }
 
         internal static int KType() { return Ft.FtEnum("swBendAllowanceTypes_e", "swBendAllowanceKFactor", 2); }   // PROBES P39: Type 2 = K-factor
-
-        // The K-factor of a definition's custom bend allowance, NaN when it is not a K-factor. UNCONFIRMED (P39): GetCustomBendAllowance,
-        // ICustomBendAllowance.Type and .KFactor.
-        internal static double KOf(object data)
-        {
-            string err; object cba = TryCall(data, "GetCustomBendAllowance", out err); if (cba == null) return double.NaN;
-            object ty = TryGet(cba, "Type"); if (ty == null || ToI(ty) != KType()) return double.NaN;
-            object k = TryGet(cba, "KFactor"); return k == null ? double.NaN : ToD(k);
-        }
-
-        // UNCONFIRMED (P39): GetCustomBendAllowance / SetCustomBendAllowance on the base-flange and sheet-metal data, Type and KFactor;
-        // IFeatureManager.CreateCustomBendAllowance when the definition has none. must false: returns false instead of failing (the base
-        // flange's definition may not carry K; the Sheet-Metal feature's Write then does, with must true).
-        internal static bool SetK(IModelDoc2 doc, object data, double k, bool must)
-        {
-            string err; object cba = TryCall(data, "GetCustomBendAllowance", out err);
-            if (cba == null) cba = TryCall(doc.FeatureManager, "CreateCustomBendAllowance", out err);
-            if (cba == null || TryPut(cba, KType(), "Type") == null || TryPut(cba, k, "KFactor") == null) { if (must) Ctx.Fail("could not make a K-factor bend allowance of " + Ctx.N(k) + " (" + (err ?? "Type or KFactor refused") + "; UNCONFIRMED: P39 settles it)"); return false; }
-            TryCall(data, "SetCustomBendAllowance", out err);
-            if (err != null && must) Ctx.Fail("SetCustomBendAllowance " + err + " (UNCONFIRMED: P39 settles it)");
-            return err == null;
-        }
 
         // Thickness (mm), bend radius (mm) and K of a Sheet-Metal feature, typed (PROBES P39b). K is NaN when the allowance is not a K-factor.
         internal static double[] Values(IFeature sm)
@@ -669,8 +653,12 @@ namespace SwLib
             {
                 IBaseFlangeFeatureData d = bf.GetDefinition() as IBaseFlangeFeatureData; if (d == null) Ctx.Fail("could not read the definition of '" + bf.Name + "'");
                 if (!d.AccessSelections(doc, null)) Ctx.Fail("could not open '" + bf.Name + "' for editing (AccessSelections returned false)");
-                d.Thickness = Ctx.M(t); d.BendRadius = Ctx.M(r);
-                if (!bf.ModifyDefinition(d, doc, null)) Ctx.Fail("SOLIDWORKS refused thickness " + Ctx.N(t) + " mm and bend radius " + Ctx.N(r) + " mm for '" + bf.Name + "' (ModifyDefinition returned false)");
+                // A refused or failed edit gives the selection access back (late bound, as PROBES P39 does), else the feature stays
+                // open for editing and the next AccessSelections on it fails.
+                bool trOk = false;
+                try { d.Thickness = Ctx.M(t); d.BendRadius = Ctx.M(r); trOk = bf.ModifyDefinition(d, doc, null); }
+                finally { if (!trOk) { string re; TryCall(d, "ReleaseSelectionAccess", out re); } }
+                if (!trOk) Ctx.Fail("SOLIDWORKS refused thickness " + Ctx.N(t) + " mm and bend radius " + Ctx.N(r) + " mm for '" + bf.Name + "' (ModifyDefinition returned false)");
             }
         }
 
@@ -696,18 +684,23 @@ namespace SwLib
         internal static void WriteK(IModelDoc2 doc, IFeature f, double k)
         {
             IFeatureManager fm = doc.FeatureManager; CustomBendAllowance c = fm.CreateCustomBendAllowance(); c.Type = KType(); c.KFactor = k;
-            string ty = f.GetTypeName2(); bool ok;
+            string ty = f.GetTypeName2(); bool ok = false;
+            // A refused or failed edit gives the selection access back (late bound, as PROBES P39 does).
             if (ty == TypeEdgeFlange)
             {
-                IEdgeFlangeFeatureData d = (IEdgeFlangeFeatureData)f.GetDefinition(); d.AccessSelections(doc, null);
-                d.UseDefaultBendAllowance = false; d.SetCustomBendAllowance(c); ok = f.ModifyDefinition(d, doc, null);
+                IEdgeFlangeFeatureData d = (IEdgeFlangeFeatureData)f.GetDefinition();
+                if (!d.AccessSelections(doc, null)) Ctx.Fail("could not open '" + f.Name + "' for editing (AccessSelections returned false)");
+                try { d.UseDefaultBendAllowance = false; d.SetCustomBendAllowance(c); ok = f.ModifyDefinition(d, doc, null); }
+                finally { if (!ok) { string re; TryCall(d, "ReleaseSelectionAccess", out re); } }
             }
             else if (SketchBendTypes.Contains(ty))
             {
-                ISketchedBendFeatureData d = (ISketchedBendFeatureData)f.GetDefinition(); d.AccessSelections(doc, null);
-                d.UseDefaultBendAllowance = false; d.SetCustomBendAllowance(c); ok = f.ModifyDefinition(d, doc, null);
+                ISketchedBendFeatureData d = (ISketchedBendFeatureData)f.GetDefinition();
+                if (!d.AccessSelections(doc, null)) Ctx.Fail("could not open '" + f.Name + "' for editing (AccessSelections returned false)");
+                try { d.UseDefaultBendAllowance = false; d.SetCustomBendAllowance(c); ok = f.ModifyDefinition(d, doc, null); }
+                finally { if (!ok) { string re; TryCall(d, "ReleaseSelectionAccess", out re); } }
             }
-            else { Ctx.Fail("'" + f.Name + "' is a " + ty + ": its K-factor stays the one it was made with (a formed base flange's bends: P39f)"); return; }
+            else { Ctx.Fail("'" + f.Name + "' is a " + ty + ": its K-factor stays the one it was made with (SOLIDWORKS gives a formed base flange's bends no K-factor to write, PROBES P39f)"); return; }
             if (!ok) Ctx.Fail("SOLIDWORKS refused K " + Ctx.N(k) + " for '" + f.Name + "' (ModifyDefinition returned false)");
         }
 
@@ -754,7 +747,7 @@ namespace SwLib
         // parameter is meant to run this through the host (src/Params.cs, not yet); until then a script calls it after the change.
         public static void Sync(string thickness = "sm_t", string radius = "sm_r", string kFactor = "sm_k")
         {
-            IModelDoc2 doc = Ctx.Model(); if (doc.SketchManager.ActiveSketch != null) Ctx.Fail("a sketch is still open: Close() it first");
+            IModelDoc2 doc = Ctx.WriteModel("Sm.Sync"); if (doc.SketchManager.ActiveSketch != null) Ctx.Fail("a sketch is still open: Close() it first");
             double t = ParValue(thickness, "thickness"), r = ParValue(radius, "bend radius"), k = ParValue(kFactor, "K-factor"); CheckValues(t, r, k);
             IFeature sm = SheetOf(doc);
             double before = Ft.VolumeOf(doc); List<string> did = new List<string>();
@@ -784,7 +777,7 @@ namespace SwLib
             else did.Add("K " + Ctx.N(k) + ": no bends to write it into yet; new flanges and bends take it as their own (the part's K stays " + Ctx.N(partK) + ")");
             IEquationMgr em = doc.GetEquationMgr(); if (em != null) em.EvaluateAll();
             doc.ForceRebuild3(false);   // t19a: links on sm_t (a flange's profile height) did not follow until the next rebuild
-            if (kept.Count > 0) Ctx.Fail("K " + Ctx.N(k) + " cannot be written into a formed base flange's bends yet (" + string.Join(", ", kept.ToArray()) + "; P39f): make the base flange again with the new " + kFactor);
+            if (kept.Count > 0) Ctx.Fail("K " + Ctx.N(k) + " cannot be written into a formed base flange's bends yet (" + string.Join(", ", kept.ToArray()) + "; PROBES P39f): make the base flange again with the new " + kFactor);
             bool warn; int code = sm.GetErrorCode2(out warn);
             if (code != 0 && !warn) Ctx.Fail("'" + sm.Name + "' has a rebuild error (code " + code + ") at " + ValuesText(t, r, k, thickness, radius, kFactor));
             double after = Ft.VolumeOf(doc);
@@ -802,7 +795,7 @@ namespace SwLib
             IFeature sm = SheetOf(doc), fp = FlatOf(doc);
             double[] v = Values(sm);
             bool was = fp.IsSuppressed(); SmFlat res;
-            if (was) { fp.SetSuppression2(1, 1, null); doc.EditRebuild3(); if (fp.IsSuppressed()) Ctx.Fail("'" + fp.Name + "' did not unsuppress: the part cannot be flattened (P41)"); }
+            if (was) { fp.SetSuppression2(1, 1, null); doc.EditRebuild3(); if (fp.IsSuppressed()) Ctx.Fail("'" + fp.Name + "' did not unsuppress: the part cannot be flattened"); }
             try { res = ReadFlat(doc, fp, v[0], v[1], double.IsNaN(v[2]) && kn != null && Par.Find(kn) >= 0 ? ParValue(kn, "K-factor") : v[2], rn, kn); }
             finally { if (was) { fp.SetSuppression2(0, 1, null); doc.EditRebuild3(); } }
             if (was && !fp.IsSuppressed()) Ctx.Fail("the part was left flattened: '" + fp.Name + "' is still unsuppressed; suppress it by hand (Ft.Suppress(\"" + fp.Name + "\"))");
@@ -822,9 +815,9 @@ namespace SwLib
             List<KeyValuePair<IFeature, IFeature>> bendFeats = BendFeatures(doc);   // (bend, the feature that owns it)
             if (bl == null)
             {
-                if (bendFeats.Count > 0) Ctx.Fail("'" + fp.Name + "' has " + bendFeats.Count + " bends but no sketch with bend lines (P41)");
+                if (bendFeats.Count > 0) Ctx.Fail("'" + fp.Name + "' has " + bendFeats.Count + " bends but no sketch with bend lines, so the bends cannot be read");
                 bl = FirstSketch(fp);
-                if (bl == null) Ctx.Fail("'" + fp.Name + "' has no sketch to take the flat's plane from (P41)");
+                if (bl == null) Ctx.Fail("'" + fp.Name + "' has no sketch to take the flat's plane from");
             }
             SkXf xf = new SkXf(bl);
             List<ISketchLine> lines = BendLines(bl);
@@ -869,7 +862,7 @@ namespace SwLib
                 res.Bends.Add(b);
             }
             res.Bends = res.Bends.OrderBy(x => x.Order).ToList(); for (int i = 0; i < res.Bends.Count; i++) res.Bends[i].Order = i + 1;
-            if (unpaired.Count > 0) Ctx.Print("BEND NOTE: " + string.Join(", ", unpaired.ToArray()) + " in '" + fp.Name + "' belong to no bend feature this reads (types OneBend, " + TypeBaseBend + "): angle unread (P41e)");
+            if (unpaired.Count > 0) Ctx.Print("BEND NOTE: " + string.Join(", ", unpaired.ToArray()) + " in '" + fp.Name + "' belong to no bend feature this reads (types OneBend, " + TypeBaseBend + "): angle unread");
 
             // The flat face: the largest planar face parallel to the bend-line sketch. Its outer straight edges give the distances
             // from each bend line (the backgauge); its inner loops are the holes and cut-outs (R26).
@@ -884,7 +877,7 @@ namespace SwLib
                     double ar = f.GetArea(); if (ar > best) { best = ar; flat = f; }
                 }
             }
-            if (flat == null) Ctx.Fail("no planar face of the flat lies parallel to its bend-line sketch (P41)");
+            if (flat == null) Ctx.Fail("no planar face of the flat lies parallel to its bend-line sketch, so the flat cannot be measured");
             List<double[][]> outer = new List<double[][]>();
             object[] loops = flat.GetLoops() as object[];
             if (loops != null) foreach (object lo in loops)
@@ -1016,18 +1009,37 @@ namespace SwLib
             return r;
         }
 
+        // An export file a script writes (BendsCsv, FlatDxf), checked as Par.Share checks its file: never at the root of a drive, never
+        // over a file this server did not write (created.txt), and a new one is recorded as the server's. sw_export calls these from
+        // sw-mcp.exe's own copy of the library with a fresh temporary path, and checks and records the file it delivers itself; that
+        // copy skips this (audit 2026-12-14). True when the file is new and is to be recorded once written.
+        static bool OutFile(string path, string call)
+        {
+            bool server = false; try { server = typeof(Sm).Assembly == System.Reflection.Assembly.GetEntryAssembly(); } catch { }
+            if (server) return false;
+            string full = Path.GetFullPath(path), dir = Path.GetDirectoryName(full) ?? "", root = Path.GetPathRoot(full) ?? "";
+            if (dir == "" || string.Equals(dir.TrimEnd('\\'), root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+                Ctx.Fail(call + " writes into a folder of its own (the work folder or the project folder), never at the root of " + root + " (" + path + ")");
+            if (!File.Exists(full)) return true;
+            if (!Par.ServerMade(full))
+                Ctx.Fail(path + " exists and this server did not write it (it is not in %LOCALAPPDATA%\\sw-mcp\\created.txt), so it counts as the user's file and " + call + " does not overwrite it. Give a new file name");
+            return false;
+        }
+
         // The bend list as CSV beside the DXF (N4, 4.13): one row per bend; returns the path.
         public static string BendsCsv(string path)
         {
             if (string.IsNullOrEmpty(path) || !Path.IsPathRooted(path) || !path.EndsWith(".csv", StringComparison.OrdinalIgnoreCase)) Ctx.Fail("BendsCsv needs a full path ending in .csv");
+            bool record = OutFile(path, "Sm.BendsCsv");
             SmFlat r = Bends(false);
             Func<double, string> f = x => double.IsNaN(x) ? "" : Math.Round(x, 4).ToString("0.####", CultureInfo.InvariantCulture);
             StringBuilder b = new StringBuilder("bend,feature,angle_deg,direction,inside_r_mm,k_factor,placeholder,bend_allowance_mm,bend_deduction_mm,bend_line_mm,to_edge_a_mm,to_edge_b_mm\r\n");
             foreach (SmBend bd in r.Bends)
-                b.Append(bd.Order + ",\"" + (bd.Feature ?? "").Replace("\"", "\"\"") + "\"," + f(bd.Angle) + "," + bd.Direction + "," + f(bd.Radius) + "," + f(bd.K) + "," + (bd.KPlaceholder || bd.RPlaceholder ? "M10" : "") + "," +
+                b.Append(bd.Order + ",\"" + (bd.Feature ?? "").Replace("\"", "\"\"") + "\"," + f(bd.Angle) + "," + bd.Direction + "," + f(bd.Radius) + "," + f(bd.K) + "," + (bd.KPlaceholder || bd.RPlaceholder ? "yes" : "") + "," +
                     f(bd.Allowance) + "," + f(bd.Deduction) + "," + f(bd.LineLength) + "," + f(bd.ToEdgeA) + "," + f(bd.ToEdgeB) + "\r\n");
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             File.WriteAllText(path, b.ToString(), new UTF8Encoding(false));
+            if (record) Par.RecordMade(path);
             Ctx.Print("Bend list written to " + path + ": " + r.Bends.Count + " rows; " + r.Line() + ".");
             return path;
         }
@@ -1042,7 +1054,7 @@ namespace SwLib
         public static int Brake(double dieV = 0, double ratingT = 0, double ratingLen = 0)
         {
             SmFlat f = Bends(false);
-            if (!(dieV > 0)) { Ctx.Print("BRAKE: tooling unknown (M11): pass die_v (in), rating_t (tons) and rating_len (in) for a die and a brake; " + f.Line() + "."); return 0; }
+            if (!(dieV > 0)) { Ctx.Print("BRAKE: tooling unknown: pass die_v (in), rating_t (tons) and rating_len (in) for a die and a brake; " + f.Line() + "."); return 0; }
             if (!(ratingT > 0) || !(ratingLen > 0)) Ctx.Fail("rating_t (tons) and rating_len (in) go with die_v: the brake's tonnage and the length it is rated over");
             double tIn = f.Thickness / 25.4, tpf = 575 * tIn * tIn / dieV, natural = 0.16 * dieV * 25.4, minFlange = 0.7 * dieV * 25.4;
             int over = 0;
@@ -1055,7 +1067,7 @@ namespace SwLib
                 bool tooMuch = tons > ratingT, tooLong = lenIn > ratingLen + 1e-9; if (tooMuch || tooLong) over++;
                 double flange = Math.Min(b.ToEdgeA, b.ToEdgeB);
                 List<string> notes = new List<string>();
-                if (Math.Abs(b.Radius - natural) > 0.25 * natural) notes.Add("inside r " + Ctx.N(b.Radius) + " mm is not near the die's " + Ctx.N(natural) + " mm: the brake bends the die's radius, not the model's (sm_r about 0.16 V, M10)");
+                if (Math.Abs(b.Radius - natural) > 0.25 * natural) notes.Add("inside r " + Ctx.N(b.Radius) + " mm is not near the die's " + Ctx.N(natural) + " mm: the brake bends the die's radius, not the model's (make sm_r about 0.16 V)");
                 if (!double.IsNaN(flange) && flange < minFlange) notes.Add("the shorter side is " + Ctx.N(flange) + " mm from the bend line, under the minimum flange " + Ctx.N(minFlange) + " mm for this die (check the press brake maker's chart)");
                 Ctx.Print("Bend " + b.Order + " '" + b.Feature + "': " + Ctx.N(b.Angle) + " deg " + b.Direction + ", bend line " + Ctx.N(b.LineLength) + " mm (" + Ctx.N(lenIn) + " in): " + Ctx.N(tons) + " t" +
                     (tooMuch ? ", OVER THE " + Ctx.N(ratingT) + " t RATING" : " of " + Ctx.N(ratingT) + " t") + (tooLong ? ", LONGER THAN THE " + Ctx.N(ratingLen) + " in BED" : "") +
@@ -1076,7 +1088,7 @@ namespace SwLib
             double t = ParValue(thickness, "thickness"), r = ParValue(radius, "bend radius"), k = ParValue(kFactor, "K-factor");
             int errors = 0, notes = 0;
             List<IFeature> sms = OfType(doc, TypeSheetMetal);
-            if (sms.Count == 0) Ctx.Fail("no Sheet-Metal feature in this part (UNCONFIRMED: P39 prints the type names)");
+            if (sms.Count == 0) Ctx.Fail("no Sheet-Metal feature in this part: is it sheet metal?");
             HashSet<string> ts = new HashSet<string>();
             foreach (IFeature f in sms)
             {
@@ -1124,13 +1136,15 @@ namespace SwLib
             IModelDoc2 doc = Ctx.Model(); if (doc.SketchManager.ActiveSketch != null) Ctx.Fail("a sketch is still open: Close() it first");
             if (string.IsNullOrEmpty(path) || !Path.IsPathRooted(path) || !path.EndsWith(".dxf", StringComparison.OrdinalIgnoreCase)) Ctx.Fail("FlatDxf needs a full path ending in .dxf");
             if (units != "mm" && units != "in") Ctx.Fail("units is \"mm\" or \"in\"");
+            bool record = OutFile(path, "Sm.FlatDxf");
             string model = doc.GetPathName(); if (string.IsNullOrEmpty(model)) Ctx.Fail("save the part first (sw_session save_as): the flat-pattern export reads it from its file");
             SmFlat flat = ReadFolded(doc, "sm_t", "sm_r", "sm_k");
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             // UNCONFIRMED (P40): options 1 | 4 (geometry, bend lines) write the bend lines with the DXF preferences as they are, and the
             // Bend-Lines sketch as it is; P40 says whether the TrueType font and SOLIDWORKS line-style options must be set around it.
             bool ok = ((IPartDoc)doc).ExportToDWG2(path, model, 1, true, null, false, false, 1 | 4, null);
-            if (!ok || !File.Exists(path)) Ctx.Fail("ExportToDWG2 wrote no flat pattern to " + path + " (P40)");
+            if (!ok || !File.Exists(path)) Ctx.Fail("ExportToDWG2 wrote no flat pattern to " + path);
+            if (record) Par.RecordMade(path);
             SmDxf r = DxfFile.Rewrite(path, flat, units);
             StringBuilder b = new StringBuilder("Flat DXF " + path + " (" + units + "): ");
             b.Append(string.Join(", ", r.Layers.Select(kv => kv.Key + " " + kv.Value).ToArray()));
@@ -1216,7 +1230,7 @@ namespace SwLib
         internal static SmDxf Rewrite(string path, SmFlat flat, string units)
         {
             string[] raw = File.ReadAllLines(path);
-            if (raw.Length > 0 && raw[0].StartsWith("AutoCAD Binary DXF", StringComparison.Ordinal)) Ctx.Fail("SOLIDWORKS wrote a binary DXF (" + path + "): set the DXF export to ASCII (P40)");
+            if (raw.Length > 0 && raw[0].StartsWith("AutoCAD Binary DXF", StringComparison.Ordinal)) Ctx.Fail("SOLIDWORKS wrote a binary DXF (" + path + "): set the DXF export to ASCII in SOLIDWORKS' export options");
             List<string> l = new List<string>(raw); if (l.Count % 2 == 1) l.RemoveAt(l.Count - 1);
             int[] ents = Section(l, "ENTITIES"); if (ents[0] < 0) Ctx.Fail(path + " has no ENTITIES section");
             List<Ent> es = Entities(l, ents);
@@ -1275,13 +1289,13 @@ namespace SwLib
                 }
             }
             if (hit.Count != flat.Bends.Count)
-                Ctx.Fail("the DXF " + path + " (as SOLIDWORKS wrote it) has " + hit.Count + " of the flat's " + flat.Bends.Count + " bend lines with line types that agree with their directions, under any of the eight axis maps (P40); layers: " +
+                Ctx.Fail("the DXF " + path + " (as SOLIDWORKS wrote it) has " + hit.Count + " of the flat's " + flat.Bends.Count + " bend lines with line types that agree with their directions, under any of the eight axis maps; layers: " +
                     string.Join(", ", es.GroupBy(e => (e.Layer ?? "?") + " " + e.Type + (e.LineType != null ? " " + e.LineType : "")).Select(g => g.Key + " " + g.Count()).ToArray()));
             r.Matched = "DXF x, y = " + bestWhy;
             // A dashed line that matches no bend line would be cut by the plasma table: refuse.
             foreach (Ent e in es)
                 if (e.Type == "LINE" && !hit.ContainsKey(e) && e.LineType != null && !string.Equals(e.LineType, "CONTINUOUS", StringComparison.OrdinalIgnoreCase) && !string.Equals(e.LineType, "BYLAYER", StringComparison.OrdinalIgnoreCase))
-                    Ctx.Fail("the DXF " + path + " has a " + e.LineType + " LINE on layer " + e.Layer + " that matches no bend line of the flat: it would be cut (P40)");
+                    Ctx.Fail("the DXF " + path + " has a " + e.LineType + " LINE on layer " + e.Layer + " that matches no bend line of the flat: it would be cut");
 
             foreach (Ent e in es)
             {
@@ -1295,7 +1309,7 @@ namespace SwLib
             for (int i = 0; i < es.Count; i++) if (es[i].Type == "POLYLINE" && es[i].LayerAt >= 0) for (int j = i + 1; j < es.Count && (es[j].Type == "VERTEX" || es[j].Type == "SEQEND"); j++) if (es[j].LayerAt >= 0) l[es[j].LayerAt] = l[es[i].LayerAt];
 
             if (box[2] - box[0] < 0 || Math.Abs(Math.Max(box[2] - box[0], box[3] - box[1]) - Math.Max(flat.Width, flat.Height)) > 0.01 || Math.Abs(Math.Min(box[2] - box[0], box[3] - box[1]) - Math.Min(flat.Width, flat.Height)) > 0.01)
-                Ctx.Fail("the DXF extents " + Ctx.N(box[2] - box[0]) + " x " + Ctx.N(box[3] - box[1]) + " mm differ from the flat " + Ctx.N(flat.Width) + " x " + Ctx.N(flat.Height) + " mm by more than 0.01 mm (scale or stray geometry; P40)");
+                Ctx.Fail("the DXF extents " + Ctx.N(box[2] - box[0]) + " x " + Ctx.N(box[3] - box[1]) + " mm differ from the flat " + Ctx.N(flat.Width) + " x " + Ctx.N(flat.Height) + " mm by more than 0.01 mm (scale or stray geometry)");
 
             AddLayers(l, new string[] { "CUT", "BEND_UP", "BEND_DOWN" }, new int[] { 7, 1, 5 });
             double s = 1;

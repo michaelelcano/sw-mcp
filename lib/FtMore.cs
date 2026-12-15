@@ -104,7 +104,7 @@ namespace SwLib
         // Revolves a closed profile about a sketch centerline (or a model edge / axis); angle defaults to 360 degrees.
         public static IFeature Revolve(string name, object sketch, object axis, object angle = null, bool cut = false, bool reverse = false, bool merge = true)
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc);
+            IModelDoc2 doc = Ctx.WriteModel("Ft.Revolve"); NoOpenSketch(doc);
             string what = cut ? "revolve cut" : "revolve"; Sk.CheckFeatureName(doc, name, what);
             IFeature sk = SketchOf(doc, sketch);
             string expr = null; double deg = angle == null ? 360 : Val(angle, "the revolve angle", out expr);
@@ -135,7 +135,7 @@ namespace SwLib
 
         public static IFeature Fillet(string name, object edges, object radius, bool propagate = true)
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "fillet");
+            IModelDoc2 doc = Ctx.WriteModel("Ft.Fillet"); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "fillet");
             List<object> list = EdgeList(edges, "a fillet");
             string expr; double r = Val(radius, "the fillet radius", out expr); if (!(r > 0)) Ctx.Fail("the fillet radius must be positive (" + Ctx.N(r) + ")");
             double before = Volume(doc);
@@ -152,7 +152,7 @@ namespace SwLib
         // An angle-distance chamfer: distance along the first face, angle 45 by default.
         public static IFeature Chamfer(string name, object edges, object distance, object angle = null, bool propagate = true)
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "chamfer");
+            IModelDoc2 doc = Ctx.WriteModel("Ft.Chamfer"); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "chamfer");
             List<object> list = EdgeList(edges, "a chamfer");
             string dexpr, aexpr = null; double d = Val(distance, "the chamfer distance", out dexpr); if (!(d > 0)) Ctx.Fail("the chamfer distance must be positive (" + Ctx.N(d) + ")");
             double a = angle == null ? 45 : Val(angle, "the chamfer angle", out aexpr); if (!(a > 0 && a < 90)) Ctx.Fail("the chamfer angle must be between 0 and 90 degrees (" + Ctx.N(a) + ")");
@@ -189,7 +189,7 @@ namespace SwLib
         // A plane parallel to a plane or planar face at a distance; flip puts it on the other side.
         public static IFeature OffsetPlane(string name, object basePlane, object offset, bool flip = false)
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "plane");
+            IModelDoc2 doc = Ctx.WriteModel("Ft.OffsetPlane"); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "plane");
             string expr; double d = Val(offset, "the plane offset", out expr); if (!(d > 0)) Ctx.Fail("the plane offset must be positive; use flip: true for the other side (" + Ctx.N(d) + ")");
             doc.ClearSelection2(true); string from = Sel(doc, basePlane, 0, "the base plane");
             IFeature f = RefPlane(doc, name, 8 | (flip ? 256 : 0), Ctx.M(d), 0, 0);
@@ -201,7 +201,7 @@ namespace SwLib
         // A plane through an axis or edge at an angle to a plane.
         public static IFeature AnglePlane(string name, object basePlane, object axis, object angle, bool flip = false)
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "plane");
+            IModelDoc2 doc = Ctx.WriteModel("Ft.AnglePlane"); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "plane");
             string expr; double a = Val(angle, "the plane angle", out expr); if (!(a > 0 && a < 180)) Ctx.Fail("the plane angle must be between 0 and 180 degrees (" + Ctx.N(a) + ")");
             doc.ClearSelection2(true); string from = Sel(doc, basePlane, 0, "the base plane"), through = Sel(doc, axis, 1, "the plane's axis");
             IFeature f = RefPlane(doc, name, 16 | (flip ? 256 : 0), a * Math.PI / 180, 4, 0);
@@ -213,7 +213,7 @@ namespace SwLib
         // The plane midway between two parallel planes or faces.
         public static IFeature MidPlane(string name, object a, object b)
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "plane");
+            IModelDoc2 doc = Ctx.WriteModel("Ft.MidPlane"); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "plane");
             doc.ClearSelection2(true); string ta = Sel(doc, a, 0, "the first side"), tb = Sel(doc, b, 1, "the second side");
             IFeature f = RefPlane(doc, name, 128, 0, 128, 0); Rebuilt(doc, f);
             Ctx.Print("Plane '" + name + "': midway between " + ta + " and " + tb + "; " + PlaneText(f) + ".");
@@ -223,7 +223,7 @@ namespace SwLib
         // An axis where two planes meet (or through a cylindrical face, given alone).
         public static IFeature Axis(string name, object a, object b = null)
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "axis");
+            IModelDoc2 doc = Ctx.WriteModel("Ft.Axis"); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "axis");
             doc.ClearSelection2(true); string ta = Sel(doc, a, 0, "the axis reference"), tb = b == null ? null : Sel(doc, b, 0, "the second axis reference");
             IFeature last = doc.FeatureByPositionReverse(0) as IFeature;
             if (!doc.InsertAxis2(true)) { doc.ClearSelection2(true); Ctx.Fail("axis '" + name + "' was not created from " + ta + (tb != null ? " and " + tb : "")); }
@@ -309,7 +309,7 @@ namespace SwLib
         public static IFeature LinearPattern(string name, object features, object direction, object count, object spacing,
             object count2 = null, object spacing2 = null, object direction2 = null, bool flip = false, bool flip2 = false)
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "pattern");
+            IModelDoc2 doc = Ctx.WriteModel("Ft.LinearPattern"); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "pattern");
             List<IFeature> seeds = FeatureList(doc, features, "pattern");
             string ce, se, ce2 = null, se2 = null;
             int n = Count(count, "the pattern count", out ce); double s = Val(spacing, "the pattern spacing", out se); if (!(s > 0)) Ctx.Fail("the pattern spacing must be positive; give the direction the other way");
@@ -362,7 +362,7 @@ namespace SwLib
         // Copies of features equally spaced about an axis over angle degrees (360 by default); count includes the original.
         public static IFeature CircularPattern(string name, object features, object axis, object count, object angle = null, bool flip = false)
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "pattern");
+            IModelDoc2 doc = Ctx.WriteModel("Ft.CircularPattern"); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "pattern");
             List<IFeature> seeds = FeatureList(doc, features, "pattern");
             string ce, ae = null; int n = Count(count, "the pattern count", out ce);
             double a = angle == null ? 360 : Val(angle, "the pattern angle", out ae); if (!(a > 0 && a <= 360)) Ctx.Fail("the pattern angle must be above 0 and at most 360 degrees (" + Ctx.N(a) + ")");
@@ -381,7 +381,7 @@ namespace SwLib
 
         public static IFeature Mirror(string name, object features, object plane)
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "mirror");
+            IModelDoc2 doc = Ctx.WriteModel("Ft.Mirror"); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "mirror");
             List<IFeature> seeds = FeatureList(doc, features, "mirror");
             double before = Volume(doc);
             doc.ClearSelection2(true); string about = Sel(doc, plane, MarkMirrorPlane, "the mirror plane");
@@ -413,7 +413,7 @@ namespace SwLib
         // withChildren is true. Parameter links on every deleted dimension are removed first (PROBES P8).
         public static void Delete(string name, bool withSketch = true, bool withChildren = false)
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc);
+            IModelDoc2 doc = Ctx.WriteModel("Ft.Delete"); NoOpenSketch(doc);
             IFeature f = Existing(doc, name);
             List<IFeature> kids = Related(f, true);
             if (kids.Count > 0 && !withChildren) Ctx.Fail("'" + name + "' has features that depend on it: " + Names(kids) + ". Delete them first, or pass withChildren: true to delete them too.");
@@ -444,7 +444,7 @@ namespace SwLib
         // replaces its condition.
         public static void SuppressWhen(string name, string condition)
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc);
+            IModelDoc2 doc = Ctx.WriteModel("Ft.SuppressWhen"); NoOpenSketch(doc);
             IFeature f = Existing(doc, name); name = f.Name;
             if (string.IsNullOrWhiteSpace(condition)) Ctx.Fail("Ft.SuppressWhen needs a condition such as \"slot_n\" < 2");
             IEquationMgr em = doc.GetEquationMgr() as IEquationMgr; if (em == null) Ctx.Fail("this document has no equation manager");
@@ -466,7 +466,7 @@ namespace SwLib
             }
             else
             {
-                int k = em.Add2(-1, text, true);
+                int k = em.Add2(-1, text, false);   // no solve: EditRebuild3 follows (PROBES P96)
                 if (k < 0) Ctx.Fail("SOLIDWORKS refused " + text + " (IEquationMgr.Add2 returned " + k + "; the condition may name a parameter that does not exist)");
             }
             em.EvaluateAll(); doc.EditRebuild3();
@@ -483,7 +483,7 @@ namespace SwLib
 
         static void Suppression(string name, bool suppress)
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc);
+            IModelDoc2 doc = Ctx.WriteModel(suppress ? "Ft.Suppress" : "Ft.Unsuppress"); NoOpenSketch(doc);
             IFeature f = Existing(doc, name);
             if (f.IsSuppressed() == suppress) { Ctx.Print("'" + name + "' is already " + (suppress ? "suppressed" : "unsuppressed") + "."); return; }
             double before = Volume(doc);

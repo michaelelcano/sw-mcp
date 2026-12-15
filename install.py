@@ -13,8 +13,10 @@ exe = sys.argv[sys.argv.index("--exe") + 1] if "--exe" in sys.argv[:-1] else os.
 exe = os.path.abspath(exe)
 name = "sw-mcp"
 
-data = json.load(open(cfg, encoding="utf-8")) if os.path.exists(cfg) else {}
+data = {}
 if os.path.exists(cfg):
+    with open(cfg, encoding="utf-8") as f:
+        data = json.load(f)
     shutil.copy2(cfg, cfg + ".bak-sw-mcp-" + time.strftime("%Y%m%d-%H%M%S"))
 servers = data.setdefault("mcpServers", {})
 if "--remove" in sys.argv:
@@ -25,6 +27,8 @@ else:
     servers[name] = {"type": "stdio", "command": exe, "args": [], "env": {}}
     print("registered", name, "->", exe)
 tmp = cfg + ".tmp-sw-mcp"
-json.dump(data, open(tmp, "w", encoding="utf-8"), indent=2)
+# Both files closed before the replace: Windows refuses to replace a file that is still open.
+with open(tmp, "w", encoding="utf-8") as f:
+    json.dump(data, f, indent=2)
 os.replace(tmp, cfg)
 print("servers now:", ", ".join(servers))

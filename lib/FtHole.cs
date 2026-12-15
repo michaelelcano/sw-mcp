@@ -46,7 +46,7 @@ namespace SwLib
         // end: Ft.ThroughAll() (default) or Ft.Blind(depth).
         public static IFeature Hole(string name, IEnumerable<SkPoint> points, FtHoleSpec spec, FtEnd end = null, bool reverse = false)
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "hole");
+            IModelDoc2 doc = Ctx.WriteModel("Ft.Hole"); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "hole");
             if (spec == null) Ctx.Fail("Ft.Hole needs a spec: Ft.Cbore(\"M3\", \"screw_d\", \"cbore_d\", \"cbore_h\"), Ft.Clear(\"M3\"), Ft.Csk(\"M4\"), Ft.Tap(\"M4\", 10) or Ft.Insert(\"M3\")");
             List<SkPoint> pts = points == null ? new List<SkPoint>() : points.ToList();
             if (pts.Count == 0) Ctx.Fail("Ft.Hole needs at least one sketch point");
@@ -78,8 +78,10 @@ namespace SwLib
             {
                 IWizardHoleFeatureData2 d = (IWizardHoleFeatureData2)f.GetDefinition();
                 if (!d.AccessSelections(doc, null)) Ctx.Fail("could not open the definition of '" + name + "' to add the rim chamfer");
-                d.NearSideCounterSink = true; d.NearCounterSinkDiameter = Ctx.M(cd + 2 * cham); d.NearCounterSinkAngle = Math.PI / 2;
-                if (!f.ModifyDefinition(d, doc, null)) Ctx.Fail("Hole Wizard refused the rim chamfer " + Ctx.N(cham) + " mm on '" + name + "'");
+                bool chamOk = false;   // a refused or failed edit gives the selection access back, as below
+                try { d.NearSideCounterSink = true; d.NearCounterSinkDiameter = Ctx.M(cd + 2 * cham); d.NearCounterSinkAngle = Math.PI / 2; chamOk = f.ModifyDefinition(d, doc, null); }
+                finally { if (!chamOk) { try { d.ReleaseSelectionAccess(); } catch { } } }
+                if (!chamOk) Ctx.Fail("Hole Wizard refused the rim chamfer " + Ctx.N(cham) + " mm on '" + name + "'");
                 chamText = ", rim chamfer " + Ctx.N(cham) + " x 45 deg";
             }
 
@@ -517,7 +519,7 @@ namespace SwLib
         // C9: hollows the body, removing the given faces (open faces), walls of the given thickness inside (outward: outside).
         public static IFeature Shell(string name, object facesToRemove, object thickness, bool outward = false)
         {
-            IModelDoc2 doc = Ctx.Model(); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "shell");
+            IModelDoc2 doc = Ctx.WriteModel("Ft.Shell"); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "shell");
             string texpr; double t = Val(thickness, "the shell thickness", out texpr); if (!(t > 0)) Ctx.Fail("the shell thickness must be positive (" + Ctx.N(t) + ")");
             List<object> faces = new List<object>();
             if (facesToRemove is IFace2) faces.Add(facesToRemove);

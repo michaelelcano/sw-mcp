@@ -127,7 +127,7 @@ STEPS = [
     ("expect_error", False),
     ("sw_exec", {"code": code(INSERT), "render": False}),
     ("expect_error", False),
-    ("expect", "Component 'Base plate': t28_plate.SLDPRT, the first in the assembly, so it is fixed at the origin with its planes on the assembly's (M25)."),
+    ("expect", "Component 'Base plate': t28_plate.SLDPRT, the first in the assembly, so it is fixed at the origin with its planes on the assembly's."),
     ("expect", "Component 'Pin': t28_pin.SLDPRT at (0, 30, 0) mm, floating: mate it until it is fully placed (Asm.Close checks)."),
     ("expect", "same name: the name 'Pin' is taken: the component 'Pin' (t28_pin.SLDPRT) already has it"),
     ("expect", "default name: 'Coincident1' is a SOLIDWORKS default name; give the mate a purpose name"),

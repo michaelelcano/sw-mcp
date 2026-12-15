@@ -1,4 +1,5 @@
 # Dimension edits on the scratch plate: a good change, a change that breaks the rebuild (must revert), global variables.
+# Needs t01 first, in the same SOLIDWORKS session: it activates t01_plate, which t01 made and left open.
 import os
 from host import work  # work_dir from tests/host.py; the folder is made on Windows only
 OUT = work()

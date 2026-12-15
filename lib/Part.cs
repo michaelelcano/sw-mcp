@@ -19,13 +19,13 @@ namespace SwLib
         public static IFeature Start(string up = "y")
         {
             if (!Ctx.InHost) Ctx.Fail("Part.Start runs only inside SOLIDWORKS: the in-process host is not loaded (see sw_status; sw_session load_host)");
-            IModelDoc2 doc = Ctx.Model();
+            IModelDoc2 doc = Ctx.WriteModel("Part.Start");
             if (doc.GetType() != 1) Ctx.Fail("Part.Start works in parts only");
             if (doc.SketchManager.ActiveSketch != null) Ctx.Fail("a sketch is still open: Close() it first");
             string u = (up ?? "").Trim().TrimStart('+').ToLowerInvariant();
-            if (u != "y" && u != "z") Ctx.Fail("up must be \"y\" (SOLIDWORKS-native: the Top Plane is the print bed, M1) or \"z\" (the Front Plane is the bed), not '" + up + "'");
+            if (u != "y" && u != "z") Ctx.Fail("up must be \"y\" (SOLIDWORKS-native: the Top Plane is the print bed) or \"z\" (the Front Plane is the bed), not '" + up + "'");
             double[] wantX = { 1, 0, 0 }, wantZ = u == "y" ? new double[] { 0, 1, 0 } : new double[] { 0, 0, 1 };
-            string zPlane = u == "y" ? "Top Plane" : "Front Plane";
+            int zk = u == "y" ? 1 : 2;   // the up axis: model Y (the Top Plane's normal) or model Z (the Front Plane's)
 
             IFeature had = Sk.Feature(doc, PrintName);
             if (had != null)
@@ -39,14 +39,17 @@ namespace SwLib
             Sk.CheckFeatureName(doc, PrintName, "coordinate system");
 
             // The X and Z directions from the standard planes' normals; if SOLIDWORKS does not take planes as directions, from
-            // reference axes where the planes meet.
-            IFeature xRef = Sk.Feature(doc, "Right Plane"), zRef = Sk.Feature(doc, zPlane); string via = "the normals of the Right Plane and the " + zPlane;
-            if (xRef == null || zRef == null) Ctx.Fail("the part has no 'Right Plane' or no '" + zPlane + "' (renamed?): Part.Start uses the standard planes");
+            // reference axes where the planes meet. The planes are found by direction among the first three of the tree, not by
+            // name: a template in another language, or a renamed plane, calls them something else.
+            IFeature px = BasePlane(doc, 0), py = BasePlane(doc, 1), pz = BasePlane(doc, 2);
+            if (px == null || py == null || pz == null)
+                Ctx.Fail("the part's first three planes do not face model X, Y and Z (the Right, Top and Front Planes of the template): Part.Start uses those standard planes");
+            IFeature xRef = px, zRef = zk == 1 ? py : pz; string via = "the normals of '" + xRef.Name + "' and '" + zRef.Name + "'";
             IFeature f = Insert(doc, xRef, zRef, false, false);
             if (f == null)
             {
-                xRef = RefAxis(doc, "Print X axis", "Top Plane", "Front Plane");
-                zRef = u == "y" ? RefAxis(doc, "Print up axis", "Front Plane", "Right Plane") : RefAxis(doc, "Print up axis", "Top Plane", "Right Plane");
+                xRef = RefAxis(doc, "Print X axis", py, pz);
+                zRef = zk == 1 ? RefAxis(doc, "Print up axis", pz, px) : RefAxis(doc, "Print up axis", py, px);
                 via = "reference axes 'Print X axis' and 'Print up axis' (InsertCoordinateSystem took no planes as directions)";
                 f = Insert(doc, xRef, zRef, false, false);
                 if (f == null) Ctx.Fail("coordinate system 'Print' was not created: InsertCoordinateSystem returned nothing with the origin (mark " + MarkOrigin + "), the X direction (mark " + MarkX + ") and the Z direction (mark " + MarkZ + ") selected, from planes and from axes (docs/PROBES.md P26)");
@@ -92,11 +95,29 @@ namespace SwLib
         }
 
         // A reference axis where two planes meet (the fallback direction references); Ft.Axis prints its line.
-        static IFeature RefAxis(IModelDoc2 doc, string name, string p1, string p2)
+        static IFeature RefAxis(IModelDoc2 doc, string name, IFeature p1, IFeature p2)
         {
             IFeature had = Sk.Feature(doc, name);
             if (had != null && had.GetTypeName2() == "RefAxis") return had;
             return Ft.Axis(name, p1, p2);
+        }
+
+        // The base plane whose normal is model axis k (0 X, 1 Y, 2 Z): one of the first three planes of the tree, whatever the template
+        // calls it (as Cab's). Null when none of them faces that way.
+        static IFeature BasePlane(IModelDoc2 doc, int k)
+        {
+            int seen = 0; IFeature f = doc.FirstFeature() as IFeature;
+            while (f != null && seen < 3)
+            {
+                if (f.GetTypeName2() == "RefPlane")
+                {
+                    seen++; double[] t = null;
+                    try { t = ((MathTransform)((IRefPlane)f.GetSpecificFeature2()).Transform).ArrayData as double[]; } catch { }
+                    if (t != null && t.Length > 8 && Math.Abs(t[6 + k]) > 0.99) return f;
+                }
+                f = f.GetNextFeature() as IFeature;
+            }
+            return null;
         }
 
         // A coordinate system's axes in model coordinates: [0..2] X, [3..5] Y, [6..8] Z, [9..11] its origin in mm. Read as the rows of

@@ -10,7 +10,7 @@ follow, the design decisions and their reasons, every feature with its status, t
 - "The client" is the MCP client that calls the tools (Claude in the README's examples). "The user" is the person whose SOLIDWORKS
   session the server drives. "The owner" is whoever runs an installation.
 - Probe results live in `docs/PROBES.md` (section 6 lists the probes). How to use the tools and the library is in the guides,
-  `docs/guide/*.md`, which `sw_guide` serves. `docs/api-reference-sketch-params.txt` holds exact API signatures.
+  `docs/guide/*.md`, which `sw_guide` serves. `sw_api_docs` gives exact API signatures from the installed SOLIDWORKS.
 - Status words: **built** (code exists), **built and tested** (a named test passes live), **written** (code, no live run
   recorded), **open** (not built), **parked** (built, no further work), **deferred** or **gated** (waits on a decision).
 - Status is as of 2026-12-14. "The first install" below is the one Windows machine every result so far comes from.
@@ -91,7 +91,7 @@ created by captured name, and there is one local commit that says what was verif
 
 **Probe before code.** A behaviour not verified on the install is probed first (section 6), and the result goes into
 `docs/PROBES.md`. When it contradicts this document, the probe wins and the item here is corrected. Signatures come from
-`docs/api-reference-sketch-params.txt` or `sw_api_docs`, never from memory.
+`sw_api_docs`, never from memory.
 
 **Build and test** in PowerShell on the Windows host, as the user who runs SOLIDWORKS, not elevated: `build.ps1`, then `python
 tests\drive.py tests\t01_build_part.py tests\out` for one test (`README.md`, Tests).
@@ -192,7 +192,8 @@ box from body extreme points, so a visible sketch does not inflate it (K2).
 
 **4.13 Files for the shop and for analysis.** `sw_export` writes a flat-pattern DXF and bend list, a STEP with its face map, panel
 DXFs and a cut list into the project folder where `sw_session deliver` put the part, in `plasma\`, `fea\` and `cnc\` (M15), and
-replaces only files it wrote.
+replaces only files it wrote. A bare file name picks the folder: `cnc\` for a cut list (`table` `cutlist`) and for DXF or DWG
+files written per body (`bodies`, `per_body`), `plasma\` for the other DXF, DWG and CSV files, `fea\` for STEP.
 
 **4.14 One build, any Windows host and user.** No code, script or test names a Windows user, a host folder or a drive
 letter (`tests/lint_paths.py` checks it). Host facts come from `sw-mcp.json` beside `sw-mcp.exe`,
@@ -204,6 +205,7 @@ written by the installer (H4), never by `build.ps1`. An environment variable ove
 | `project_root` | `SWMCP_PROJECT_ROOT` | `Documents\sw-mcp-projects`, created on first use | the project folder: deliver (G3), exports beside a delivered part (4.13), render `save_to` |
 | `work_dir` | `SWMCP_WORK_DIR` | `%USERPROFILE%\sw-mcp-work` | scratch parts, checkpoints (K1), renders, and the folder where `sw_export` may replace files |
 | `vendor_root` | `SWMCP_VENDOR_ROOT` | `<work_dir>\vendor-library` | the vendor library folder (Y1) |
+| `locked_flags` | none (file only) | empty | client flags this host refuses: `user_file_ok`, `allow_out_of_process_sketch`, `discard_user_changes` or `all`; a call that sets one true is refused before it runs (Z15) |
 
 - **Local storage.** The repository assumes the project folder and the work folder are on the host's own disk. An installation
   that keeps projects elsewhere points `project_root` there; nothing in the server knows about network drives.
@@ -251,6 +253,11 @@ applies the same rules to an existing part and classes each finding ERROR, NOTE 
 | R27 | Thickness, inside bend radius and K-factor come from `sm_t`, `sm_r` and `sm_k`; a per-bend radius needs a stored reason. | hard (N1, N2) | ERROR when a value differs with no reason; NOTE for a reasoned override |
 | R28 | A mate references the parts' datums (planes, axes, origin, named reference geometry) or a named face, never a face found by a point. A face of a vendor part found by shape is recorded as such (Y2). | checked when the assembly is closed (X2) | NOTE |
 | R29 | The server and its library carry no personal data: no stock list, no personal paths, no vendor files. | `tests/lint_paths.py`; `deliver` refuses vendor files (Y1) | not a part rule |
+| R30 | Nothing is built on a fillet, chamfer or pattern or mirror copy (a sketch on its face, a relation, dimension or end condition to its edges). Fillets on fillets and copies of copies are the normal chains; a fillet named in `Ft.Core` (one that must come before the shell) is the stated exception. Phase 12, MR6. | health (`lib/RulesRefs.cs`, from `IFeature.GetParents`); `sw_check suppress` | ERROR |
+| R31 | Details tie to the core (the first body feature, shells, and what `Ft.Core` names), not to other details, so each can be suppressed or deleted alone. | health; `sw_check suppress` | NOTE |
+| R32 | No accidental alignment: a sketch point exactly on a vertex or straight edge of an earlier feature is tied there by a relation. | health | NOTE |
+| R33 | A Blind depth equal to the distance from the sketch plane to a face of an earlier feature is meant to reach it: Up To Surface, Offset From Surface or Through All. | health | NOTE |
+| R34 | Mates go to component planes, origins, axes or core faces, never a face, edge or vertex of a fillet, chamfer or pattern copy. Phase 12, MR11. | hard in `Asm` (refused); health A4 on mates made by hand | ERROR |
 
 Health also classes rebuild errors and broken equations ERROR, and suppressed features, the body count and extra configurations
 INFO. `Sk.StrictIntent = true` makes the soft sketch notes fail `Close`. A waiver is stored in the part as the custom property
@@ -562,9 +569,12 @@ Scope: M9. N1 to N5 are built and tested (t19, t19a); the shop check (the DXF in
 - **V1 Host-neutral code and tests, `sw-mcp.json`** (4.14). `src/HostConfig.cs` reads `sw-mcp.json`, then the `SWMCP_*` variables.
   `sw_status` names the host first and says when SOLIDWORKS runs only in another Windows session (`sw_session start` refuses
   then). `build.ps1` takes the newest interop under `api\redist` and never writes `sw-mcp.json`. Built and tested (t23).
-- **Network access** (with V1). `sw-mcp.exe serve-http` serves the same tools over MCP's streamable HTTP on port 8766 at `/mcp`.
-  Every request needs a bearer key of at least 32 characters (`%LOCALAPPDATA%\sw-mcp\http.key` or `SWMCP_HTTP_KEY`); a request
-  with an `Origin` header is refused. `install-http.ps1` sets it up for the signed-in user and starts it at each logon; its
+- **Network access** (with V1). `sw-mcp.exe serve-http` serves the same tools over MCP's streamable HTTP on port 8766 at `/mcp`,
+  on 127.0.0.1 unless `--bind` or `SWMCP_HTTP_BIND` names another address (Z15, 2026-12-14). Plain HTTP: a trusted network or a
+  tunnel. Every request needs a bearer key of at least 32 characters (`%LOCALAPPDATA%\sw-mcp\http.key` or `SWMCP_HTTP_KEY`); a
+  request with an `Origin` header is refused. Path, key and method are checked from the header, which must arrive within 20 s,
+  before the body is read; at most 16 requests are served at once. `install-http.ps1` (not elevated) sets it up for the signed-in
+  user and starts it at each logon, its launcher setting `SWMCP_HTTP_BIND` to `-Bind` (default 0.0.0.0); its
   `-Allow` parameter is the allow-list of client addresses for the firewall rule, which the owner adds from an elevated shell. One
   driver per SOLIDWORKS: every sw-mcp process holds the lock `Local\sw-mcp-driver` while a tool runs, so a second client gets
   `BUSY`; `sw_status`, `sw_dialog`, `sw_guide` and `sw_api_docs` never wait. Built and tested (t27).
@@ -658,7 +668,9 @@ Gaps found by reading the code as a maker and as a stranger installing the tool;
 - **Z13 Tool description size.** Hold each description near 1,200 characters; move the rest into guide topics per tool.
 - **Z14 A local project folder (done).** `project_root` defaults to `Documents\sw-mcp-projects`, created on first deliver, so
   deliver works with no configuration. The repository assumes local storage: no aliases, no client paths (4.14).
-- **Z15 Safety defaults.** A user-file policy; tool annotations; `serve-http` local by default; a restricted script mode.
+- **Z15 Safety defaults.** Partly built (2026-12-14): `serve-http` listens on 127.0.0.1 unless told otherwise, and `locked_flags`
+  in `sw-mcp.json` makes a host refuse `user_file_ok`, `allow_out_of_process_sketch` and `discard_user_changes` (README, Host
+  settings and Security). Open: tool annotations; a restricted script mode; a limit on where `sw_export` and `save_as` write.
 - **Z16 Publishing readiness.** A changelog, examples, offline tests in CI, a lint over the docs and the served text.
 - **Z17 After install.** `sw-mcp.exe doctor` and `selftest`, a section on connecting a client, an uninstall script.
 - **Z18 API help links.** Each `sw_api_docs` line links to its help page; a guide query over the public findings.

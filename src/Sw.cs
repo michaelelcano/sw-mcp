@@ -114,7 +114,7 @@ namespace SwMcp
         // Other titled top-level windows of the process (custom modal windows that are not standard dialogs).
         public static List<string> OtherWindows(int pid)
         {
-            List<string> r = new List<string>(); IntPtr main = IntPtr.Zero; try { main = Process.GetProcessById(pid).MainWindowHandle; } catch { }
+            List<string> r = new List<string>(); IntPtr main = IntPtr.Zero; try { using (Process pr = Process.GetProcessById(pid)) main = pr.MainWindowHandle; } catch { }
             EnumWindows(delegate(IntPtr h, IntPtr l)
             {
                 uint p; GetWindowThreadProcessId(h, out p); if (p != (uint)pid || h == main || !IsWindowVisible(h) || !IsWindowEnabled(h)) return true;
@@ -127,7 +127,7 @@ namespace SwMcp
         // The SOLIDWORKS frame is disabled while a modal dialog is up.
         public static bool MainWindowEnabled(int pid)
         {
-            try { Process p = Process.GetProcessById(pid); return p.MainWindowHandle == IntPtr.Zero || IsWindowEnabled(p.MainWindowHandle); } catch { return true; }
+            try { using (Process p = Process.GetProcessById(pid)) return p.MainWindowHandle == IntPtr.Zero || IsWindowEnabled(p.MainWindowHandle); } catch { return true; }
         }
 
         public static bool Press(DialogInfo d, string button)
@@ -207,8 +207,10 @@ namespace SwMcp
         public static int[] OtherSessionPids() { return Pids(false); }
         static int[] Pids(bool mine)
         {
-            int me = Process.GetCurrentProcess().SessionId; List<int> r = new List<int>();
-            foreach (Process p in Process.GetProcessesByName("SLDWORKS")) { int s; try { s = p.SessionId; } catch { s = me; } if ((s == me) == mine) r.Add(p.Id); }
+            int me; using (Process self = Process.GetCurrentProcess()) me = self.SessionId;
+            List<int> r = new List<int>();
+            // Each Process holds a native handle until disposed: this runs before every tool call and every 2 s in sw_status wait_s.
+            foreach (Process p in Process.GetProcessesByName("SLDWORKS")) { try { int s; try { s = p.SessionId; } catch { s = me; } if ((s == me) == mine) r.Add(p.Id); } finally { p.Dispose(); } }
             return r.ToArray();
         }
 
@@ -230,8 +232,11 @@ namespace SwMcp
         static bool Alive(int pid)
         {
             Process p; try { p = Process.GetProcessById(pid); } catch { return false; }
-            try { if (!string.Equals(p.ProcessName, "SLDWORKS", StringComparison.OrdinalIgnoreCase)) return false; } catch { return false; }
-            try { return !p.HasExited; } catch { return true; }
+            using (p)
+            {
+                try { if (!string.Equals(p.ProcessName, "SLDWORKS", StringComparison.OrdinalIgnoreCase)) return false; } catch { return false; }
+                try { return !p.HasExited; } catch { return true; }
+            }
         }
 
         // The SOLIDWORKS process this server attached to has exited.
@@ -362,7 +367,7 @@ namespace SwMcp
             if (!j.Done.Wait(timeoutMs))
             {
                 if (PidGone()) throw new CrashException(CrashReport(name));
-                j.Late = true; late = j;
+                j.Late = true; Interlocked.Exchange(ref late, j);
                 throw new BlockedException(LateText(name, timeoutMs));
             }
             if (j.Err != null)
@@ -416,7 +421,10 @@ namespace SwMcp
         // Result of a call that timed out earlier and has since finished (shown once by sw_status).
         public static string TakeLateResult()
         {
-            Job j = late; if (j == null || !j.Done.IsSet) return null; late = null;
+            // Taken once: two sw_status calls under serve-http (they take no driver lock) may ask at the same time, and a newer late
+            // call may replace this one meanwhile; only the caller whose exchange clears this very job shows it.
+            Job j = late; if (j == null || !j.Done.IsSet) return null;
+            if (Interlocked.CompareExchange(ref late, null, j) != j) return null;
             string text; ToolResult tr = j.Result as ToolResult;
             if (j.Err != null) text = "FAILED " + Describe(j.Err);
             else if (tr != null) { StringBuilder sb = new StringBuilder(); foreach (object o in tr.Content) { Dictionary<string, object> c = o as Dictionary<string, object>; if (c != null && (string)c["type"] == "text") sb.Append(c["text"]).Append('\n'); } text = sb.ToString().TrimEnd(); }

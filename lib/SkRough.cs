@@ -179,8 +179,8 @@ namespace SwLib
         public List<string> Lines()
         {
             List<string> o = new List<string>(D1);
-            if (Is3D) { o.Add("  adopt: a 3D sketch is not read for adoption (D8 reads 2D sketches)."); return o; }
-            o.Add("  adopt (D8, read only: nothing below is applied to the sketch); fingerprint " + Fingerprint + ".");
+            if (Is3D) { o.Add("  adopt: a 3D sketch is not read for adoption (only 2D sketches are)."); return o; }
+            o.Add("  adopt (read only: nothing below is applied to the sketch); fingerprint " + Fingerprint + ".");
             o.Add("  (a) " + Where);
             o.Add("  (b) points, sketch mm then model mm:");
             List<RoughPoint> pts = Points.Values.ToList(); pts.Sort(delegate(RoughPoint a, RoughPoint b) { return SkRough.IdCompare(a.Id, b.Id); });
@@ -1092,10 +1092,10 @@ namespace SwLib
             foreach (RoughSeg g in d.Segs)
             {
                 if (g.Kind == "spline")
-                    r.Curves.Add("spline " + g.Id + (g.Construction ? " (construction)" : "") + ", " + g.Fit.Count + " fit points: " + string.Join(", ", g.Fit.Select(p => p.ToString() + " " + p.ModelText).ToArray()) + "; adopted as lines and arcs through them, and listed (M7)");
+                    r.Curves.Add("spline " + g.Id + (g.Construction ? " (construction)" : "") + ", " + g.Fit.Count + " fit points: " + string.Join(", ", g.Fit.Select(p => p.ToString() + " " + p.ModelText).ToArray()) + "; adopted as lines and arcs through them, and listed");
                 else if (g.Kind == "ellipse" && g.Fit.Count == 3)
                     r.Curves.Add((g.Open ? "elliptical arc " : "ellipse ") + g.Id + ": centre " + g.Fit[0] + " " + g.Fit[0].ModelText + ", major point " + g.Fit[1] + ", minor point " + g.Fit[2] +
-                        (g.Open ? ", from " + g.Start + " to " + g.End : "") + "; adopted as lines along it, and listed (M7)");
+                        (g.Open ? ", from " + g.Start + " to " + g.End : "") + "; adopted as lines along it, and listed");
                 else if (g.Kind == "parabola") r.Curves.Add("parabola " + g.Id + (g.Start != null ? " from " + g.Start + " to " + g.End : "") + "; adopted as a line, and listed");
                 else if (g.Kind == "text") r.Curves.Add("text " + g.Id + ": listed, never adopted");
             }

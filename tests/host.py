@@ -3,7 +3,7 @@ defaults (the same order src/HostConfig.cs uses). The defaults name no installat
 user's profile unless the variables or sw-mcp.json give project_root. Folders are made on Windows only, so importing a test on the Mac leaves nothing behind; check test files on the Mac with tests/lint_paths.py, never by
 importing or running them.
 
-    from host import EXE, WORK, PROJECTS, TEMP, WINDOWS, work, need
+    from host import EXE, WORK, PROJECTS, TEMP, WINDOWS, work, need, require
 """
 import json
 import ntpath
@@ -45,6 +45,14 @@ def work(*parts):
     if WINDOWS:
         os.makedirs(p, exist_ok=True)
     return p
+
+
+def require(path, made_by):
+    """A file an earlier test saves: on Windows, stop with a message naming that test when it is missing (not a traceback at
+    import). On the Mac nothing is checked, so importing the test there still leaves nothing behind."""
+    if WINDOWS and not os.path.exists(path):
+        raise SystemExit("missing " + path + ": run " + made_by + " first, which saves it, then run this test again")
+    return path
 
 
 def need(var, what):

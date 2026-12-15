@@ -173,7 +173,7 @@ namespace SwLib
 
         static IFeature Make(string name, object sketch, FtEnd end, bool reverse, bool merge, bool cut, FtEnd end2, object draft, FtStart start, bool draftOutward)
         {
-            IModelDoc2 doc = Ctx.Model(); string what = cut ? "cut" : "extrude";
+            IModelDoc2 doc = Ctx.WriteModel(cut ? "Ft.Cut" : "Ft.Extrude"); string what = cut ? "cut" : "extrude";
             if (doc.SketchManager.ActiveSketch != null) Ctx.Fail("a sketch is still open: Close() it first");
             Sk.CheckFeatureName(doc, name, what);
             if (end == null) Ctx.Fail("an end condition is needed (Ft.Blind(depth), Ft.MidPlane(depth), Ft.ThroughAll(), Ft.UpToNext(), Ft.UpToFace(face), Ft.OffsetFromFace(face, d), Ft.UpToVertex(v))");

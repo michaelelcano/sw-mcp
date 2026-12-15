@@ -80,8 +80,8 @@ namespace SwLib
         }
 
         // The right side without its comment, and the comment.
-        static string Bare(string rhs) { string e = rhs ?? ""; int c = e.IndexOf('\''); return (c >= 0 ? e.Substring(0, c) : e).Trim(); }
-        static string Comment(string rhs) { string e = rhs ?? ""; int c = e.IndexOf('\''); return c >= 0 ? e.Substring(c + 1).Trim() : null; }
+        static string Bare(string rhs) { string e = rhs ?? ""; int c = CommentAt(e); return (c >= 0 ? e.Substring(0, c) : e).Trim(); }
+        static string Comment(string rhs) { string e = rhs ?? ""; int c = CommentAt(e); return c >= 0 ? e.Substring(c + 1).Trim() : null; }
         static List<string> Uses(string expr) { List<string> r = new List<string>(); foreach (Match m in QuotedRx.Matches(Bare(expr))) r.Add(m.Groups[1].Value); return r; }
         static string Squash(string s) { return Regex.Replace(s ?? "", @"\s+", "").ToLowerInvariant(); }
 
@@ -117,10 +117,11 @@ namespace SwLib
         // that names a dimension is refused (another part does not have it), and so is one that uses a variable neither shared here nor
         // already in the file.
         // The user's files are read-only (review 2026-12-12: a script could rewrite the user's own equation file, or write at the project folder's
-        // root). A script cannot see the server's work folder or project folder (sw-mcp.json and SWMCP_WORK_DIR are read by sw-mcp.exe, and
-        // a script may run inside SOLIDWORKS), so Share refuses what it can tell without them: a path at the root of a drive or network
-        // share, and an existing file this server did not write (created.txt), wherever it is. A file it makes is recorded in created.txt
-        // as the server records its own. sw_parameters share runs its own check (src/Params.cs ShareFileRefusal) and calls ShareChecked.
+        // root). A script sees the work folder (Vendor.WorkDir, compiled into it from the host settings) but not the project folder
+        // (project_root is read by sw-mcp.exe only), so Share refuses what it can tell: a path at the root of a drive or network share,
+        // and an existing file this server did not write (created.txt), wherever it is. It does not hold a script to those two folders
+        // (audit 2026-12-14, B9: that needs project_root in the script's host facts). A file it makes is recorded in created.txt as the
+        // server records its own. sw_parameters share runs its own check (src/Params.cs ShareFileRefusal) and calls ShareChecked.
         public static void Share(string path, params string[] names) { ShareTo(path, names, true); }
 
         // sw_parameters share, after ShareFileRefusal, which knows the work folder and the share root; the server records the file in
@@ -166,12 +167,10 @@ namespace SwLib
             foreach (FileVar v in file) if (v.Name != null && !sharing.Contains(v.Name)) vars.Add(v);
             foreach (ParInfo x in pick) { FileVar v = new FileVar(); v.Name = x.Name; v.Expr = x.Expression; v.Note = x.Note; vars.Add(v); said.Add(x.Name + " = " + x.Expression); }
             List<string> lines = new List<string>(other); foreach (FileVar v in InOrder(vars)) lines.Add(LineOf(v));
-            try
-            {
-                string dir = Path.GetDirectoryName(p);
-                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Ctx.Fail("the folder " + dir + " does not exist; Par.Share makes no folders (sw_parameters share makes them in the project folder or the work folder)");
-                File.WriteAllText(p, string.Join("\r\n", lines.ToArray()) + "\r\n");
-            }
+            // Checked outside the try: Ctx.Fail throws, and the catch below would wrap its message in "could not write".
+            string folder = Path.GetDirectoryName(p);
+            if (!string.IsNullOrEmpty(folder) && !Directory.Exists(folder)) Ctx.Fail("the folder " + folder + " does not exist; Par.Share makes no folders (sw_parameters share makes them in the project folder or the work folder)");
+            try { File.WriteAllText(p, string.Join("\r\n", lines.ToArray()) + "\r\n"); }
             catch (Exception e) { Ctx.Fail("could not write " + p + ": " + e.Message); }
             // A new file is recorded whichever copy of the library wrote it: sw_parameters share (guard off) adds to Session.Created only
             // files outside the work folder, and a later script's Par.Share must find a work-folder file it made too. RecordMade skips a
@@ -299,7 +298,7 @@ namespace SwLib
 
         static void LinkTo(string path, bool takeOver, string[] names)
         {
-            string p = FilePathOf(path, takeOver ? "Par.LinkTakeOver" : "Par.Link"); IModelDoc2 doc = Ctx.Model(); IEquationMgr em = EM();
+            string p = FilePathOf(path, takeOver ? "Par.LinkTakeOver" : "Par.Link"); IModelDoc2 doc = Ctx.WriteModel(takeOver ? "Par.LinkTakeOver" : "Par.Link"); IEquationMgr em = EM();
             bool wasLinked = false; string wasPath = null; try { wasLinked = em.LinkToFile; wasPath = em.FilePath; } catch { }
             if (wasLinked && !SamePath(wasPath, p)) Ctx.Fail("this part is already linked to the equation file " + wasPath + ": Par.Unlink() it first");
             List<FileVar> file = Chosen(p, null, "Par.Link");   // the file comes in whole
@@ -386,7 +385,7 @@ namespace SwLib
         // Reads the linked equation file again and says which values changed.
         public static List<string> Refresh()
         {
-            IModelDoc2 doc = Ctx.Model(); IEquationMgr em = EM(); string p = LinkedFile();
+            IModelDoc2 doc = Ctx.WriteModel("Par.Refresh"); IEquationMgr em = EM(); string p = LinkedFile();
             if (p == null) Ctx.Fail("this part is not linked to an equation file (Par.Link links one; Par.Import copies values without a link)");
             Dictionary<string, double> was = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase); foreach (ParInfo x in ParRead.List()) was[x.Name] = x.Value;
             bool ok = false; try { ok = em.UpdateValuesFromExternalEquationFile(); } catch (Exception e) { Ctx.Fail("SOLIDWORKS could not read " + p + ": " + e.Message); }
@@ -403,7 +402,7 @@ namespace SwLib
         // value then differs from before.
         public static void Unlink()
         {
-            IModelDoc2 doc = Ctx.Model(); IEquationMgr em = EM(); string p = LinkedFile();
+            IModelDoc2 doc = Ctx.WriteModel("Par.Unlink"); IEquationMgr em = EM(); string p = LinkedFile();
             if (p == null) Ctx.Fail("this part is not linked to an equation file");
             List<FileVar> file = new List<FileVar>(); try { if (File.Exists(p)) file = ReadVars(p).Where(q => q.Name != null).ToList(); } catch { }
             Dictionary<string, double> was = EqByLhs(em);

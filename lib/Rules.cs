@@ -54,7 +54,7 @@ namespace SwLib
             {
                 o.Add("Checked:");
                 foreach (string c in Checked) o.Add("  " + c);
-                o.Add("Not checked by sw_check health: R8, R11, R13, R15, R16 (guidance for building, not readable from a part), R18 and R21 (planned), R26 and R27 (sheet metal, not built yet).");
+                o.Add("Not checked by sw_check health: R8, R11, R13, R15, R16 (guidance for building, not readable from a part), R18 and R21 (planned), R26 and R27 (sheet metal: Sm.Check() in an sw_exec script checks them), R28 and R34 (mates: sw_check health on the assembly), R29 (about the server's own content, not a part).");
             }
             o.Add(Verdict);
             return o;
@@ -95,7 +95,7 @@ namespace SwLib
         public string Plane = "?"; public List<IFeature> Users = new List<IFeature>();
     }
 
-    public static class Rules
+    public static partial class Rules
     {
         static readonly Regex DefaultDim = new Regex(@"^(D|RD)\d+$", RegexOptions.CultureInvariant);
         static readonly Regex AutoDim = new Regex(@"^auto_\d+$", RegexOptions.CultureInvariant);
@@ -272,6 +272,8 @@ namespace SwLib
             Rebuild(doc, r, r3);
             EquationChecks(doc, r, suppressedOwners);
             PartChecks(doc, r);
+            HashSet<string> refSkip = new HashSet<string>(rough, StringComparer.OrdinalIgnoreCase); refSkip.UnionWith(wizard);
+            RefChecks(doc, r, tree, refSkip);   // R30 to R33 (lib/RulesRefs.cs)
 
             if (r.Filter != null) r.Findings.RemoveAll(f => f.Feature != null && f.Feature.IndexOf(r.Filter, StringComparison.OrdinalIgnoreCase) < 0);
             return r;

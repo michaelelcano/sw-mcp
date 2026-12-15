@@ -24,6 +24,15 @@ namespace SwLib
             return em;
         }
 
+        // Where the comment of an equation's right side starts (its apostrophe), -1 when it has none. An apostrophe inside a quoted
+        // name ("o'ring_d") is part of the name, not a comment.
+        internal static int CommentAt(string rhs)
+        {
+            if (rhs == null) return -1; bool q = false;
+            for (int i = 0; i < rhs.Length; i++) { if (rhs[i] == '"') q = !q; else if (rhs[i] == '\'' && !q) return i; }
+            return -1;
+        }
+
         // "\"plate_w\" = 120mm 'width" -> lhs plate_w, rhs 120mm 'width. False when the text is not "<quoted name> = ...".
         public static bool SplitEquation(string eq, out string lhs, out string rhs)
         {
@@ -53,7 +62,7 @@ namespace SwLib
         // Writes "name" = <value text>, keeping an existing comment; adds the variable when it does not exist.
         static int Write(string name, string value, string note)
         {
-            CheckName(name);
+            Ctx.WriteModel("Par.Set"); CheckName(name);
             // A variable that comes from a linked equation file does not take a change made in the part (PROBES P75b): say so
             string from = FromLinkedFile(name);
             if (from != null) Ctx.Fail("'" + name + "' comes from the linked equation file " + from + ", and a change made in this part does not take (PROBES P75b): " +
@@ -61,7 +70,7 @@ namespace SwLib
             IEquationMgr em = EM(); int i = Find(name);
             string comment = null;
             if (note != null) comment = note.Replace("'", " ").Trim();
-            else if (i >= 0) { string l, r; SplitEquation(em.get_Equation(i), out l, out r); int c = r.IndexOf('\''); if (c >= 0) comment = r.Substring(c + 1).Trim(); }
+            else if (i >= 0) { string l, r; SplitEquation(em.get_Equation(i), out l, out r); int c = CommentAt(r); if (c >= 0) comment = r.Substring(c + 1).Trim(); }
             string text = "\"" + name + "\" = " + value + (string.IsNullOrEmpty(comment) ? "" : " '" + comment);
             if (i >= 0)
             {
@@ -70,7 +79,10 @@ namespace SwLib
                 if (em.get_Equation(i) != text && em.Status < 0) { em.set_Equation(i, old); Ctx.Fail("SOLIDWORKS refused " + text); }
                 em.EvaluateAll(); return i;
             }
-            int k = em.Add2(-1, text, true);
+            // Added without a solve (PROBES P96): SOLIDWORKS evaluates the new variable at once (get_Value reads it) and refuses a bad name
+            // or bad syntax the same way; a solve is a rebuild of the whole part (1.8 s on a 55-feature part) and nothing uses a new
+            // variable yet. The next rebuild (every feature, and the one sw_exec runs at the end) solves it.
+            int k = em.Add2(-1, text, false);
             if (k < 0) Ctx.Fail("SOLIDWORKS refused the global variable " + text + " (IEquationMgr.Add2 returned " + k + "; an expression may name something that does not exist)");
             return k;
         }
@@ -110,7 +122,7 @@ namespace SwLib
         {
             IEquationMgr em = EM();
             for (int j = em.GetCount() - 1; j >= 0; j--) { string l, r; if (SplitEquation(em.get_Equation(j), out l, out r) && l == "__eval") em.Delete(j); }
-            int i = em.Add2(-1, "\"__eval\" = " + expression, true);
+            int i = em.Add2(-1, "\"__eval\" = " + expression, false);   // no solve: the value is there at once (PROBES P96)
             if (i < 0) Ctx.Fail("SOLIDWORKS could not evaluate " + expression + " (it may name a parameter or dimension that does not exist)");
             double v = em.get_Value(i); em.Delete(i); return v;
         }
@@ -128,7 +140,7 @@ namespace SwLib
         // Sk.LengthTol / Sk.AngleTol is rounding in the drawn size, said in a line; the link then sets the exact value).
         public static void Bind(string dimension, string expression, bool replace = false)
         {
-            IModelDoc2 doc = Ctx.Model(); IEquationMgr em = EM();
+            IModelDoc2 doc = Ctx.WriteModel("Par.Bind"); IEquationMgr em = EM();
             IDimension d = doc.Parameter(dimension) as IDimension; if (d == null) Ctx.Fail("there is no dimension " + dimension);
             string rhs = Rhs(expression);
             int existing = Find(dimension);
@@ -156,14 +168,16 @@ namespace SwLib
             if (gap > 1e-6) Ctx.Print("Bind " + dimension + ": the dimension is " + Ctx.NApart(have, want) + unit + " and " + rhs + " is " + Ctx.NApart(want, have) + unit + "; the difference is rounding, and the link sets the exact value.");
             string text = "\"" + dimension + "\" = " + rhs;
             if (existing >= 0) { em.set_Equation(existing, text); em.EvaluateAll(); return; }
-            int k = em.Add2(-1, text, true);
+            // No solve (PROBES P96): the link holds the value the dimension already has (checked above), so it moves nothing; solving here
+            // rebuilt the whole part twice per link (Eval and Add2), 4 to 7 s each on a 55-feature part. The next rebuild applies it.
+            int k = em.Add2(-1, text, false);
             if (k < 0) Ctx.Fail("SOLIDWORKS refused the link " + text + " (IEquationMgr.Add2 returned " + k + ")");
         }
 
         // Renames a global variable and every reference to it ("old" in other equations becomes "new"); values do not change.
         public static void Rename(string oldName, string newName)
         {
-            CheckName(newName); IEquationMgr em = EM();
+            Ctx.WriteModel("Par.Rename"); CheckName(newName); IEquationMgr em = EM();
             int i = Find(oldName); if (i < 0) Ctx.Fail("there is no parameter '" + oldName + "'");
             if (em.get_GlobalVariable(i) == false) Ctx.Fail("'" + oldName + "' is not a global variable");
             if (Find(newName) >= 0) Ctx.Fail("a parameter or link named '" + newName + "' already exists");
@@ -186,7 +200,7 @@ namespace SwLib
         // Deletes a global variable; refused while anything refers to it.
         public static void Delete(string name)
         {
-            IEquationMgr em = EM();
+            Ctx.WriteModel("Par.Delete"); IEquationMgr em = EM();
             int i = Find(name); if (i < 0) Ctx.Fail("there is no parameter '" + name + "'");
             if (em.get_GlobalVariable(i) == false) Ctx.Fail("'" + name + "' is not a global variable (to remove a dimension's link use Par.Unbind)");
             Regex rx = new Regex("\"" + Regex.Escape(name) + "\"", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -199,7 +213,7 @@ namespace SwLib
 
         public static bool Unbind(string dimension)
         {
-            int i = Find(dimension); if (i < 0) return false; EM().Delete(i); return true;
+            Ctx.WriteModel("Par.Unbind"); int i = Find(dimension); if (i < 0) return false; EM().Delete(i); return true;
         }
 
         // Deletes every equation that names a dimension of the feature, and its state equation ("Slots" = IIF(...), Ft.SuppressWhen),
@@ -207,7 +221,7 @@ namespace SwLib
         // Returns how many were deleted.
         public static int UnbindAll(string featureName)
         {
-            IEquationMgr em = EM(); int n = 0; string tag = "@" + featureName + "\"";
+            Ctx.WriteModel("Par.UnbindAll"); IEquationMgr em = EM(); int n = 0; string tag = "@" + featureName + "\"";
             for (int i = em.GetCount() - 1; i >= 0; i--)
             {
                 string q = em.get_Equation(i), l, r; if (q == null) continue;
@@ -259,13 +273,13 @@ namespace SwLib
             {
                 if (!glob[i] || lhs[i] == null || lhs[i].StartsWith("__", StringComparison.Ordinal)) continue;
                 ParInfo p = new ParInfo(); p.Name = lhs[i]; p.Value = val[i];
-                string e = rhs[i] ?? ""; int c = e.IndexOf('\''); if (c >= 0) { p.Note = e.Substring(c + 1).Trim(); e = e.Substring(0, c); }
+                string e = rhs[i] ?? ""; int c = Par.CommentAt(e); if (c >= 0) { p.Note = e.Substring(c + 1).Trim(); e = e.Substring(0, c); }
                 p.Expression = e.Trim();
                 Regex use = new Regex("\"" + Regex.Escape(p.Name) + "\"", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
                 for (int j = 0; j < n; j++)
                 {
                     if (j == i || lhs[j] == null || rhs[j] == null) continue;
-                    string rj = rhs[j]; int cj = rj.IndexOf('\''); if (cj >= 0) rj = rj.Substring(0, cj);
+                    string rj = rhs[j]; int cj = Par.CommentAt(rj); if (cj >= 0) rj = rj.Substring(0, cj);
                     if (!use.IsMatch(rj)) continue;
                     if (!glob[j] && use.Replace(rj.Trim(), "", 1).Trim() == "") p.Drives.Add(lhs[j]); else p.UsedBy.Add(lhs[j]);
                 }
@@ -318,7 +332,7 @@ namespace SwLib
             {
                 string l, rh; bool g = false; try { g = em.get_GlobalVariable(i); } catch { }
                 if (g || !Par.SplitEquation(em.get_Equation(i), out l, out rh)) continue;
-                string bare = rh; int c = bare.IndexOf('\''); if (c >= 0) bare = bare.Substring(0, c);
+                string bare = rh; int c = Par.CommentAt(bare); if (c >= 0) bare = bare.Substring(0, c);
                 if (Regex.IsMatch(bare.Trim(), "^\"[^\"]+\"$")) continue;   // a plain link, listed under its variable
                 double v = double.NaN; try { v = em.get_Value(i); } catch { }
                 other.Add("  \"" + l + "\" = " + rh.Trim() + " -> " + Ctx.N(v));

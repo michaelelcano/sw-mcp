@@ -85,9 +85,12 @@ namespace SwLib
             double[] r = new double[3]; r[ax] = sg; return r;
         }
 
-        static IModelDoc2 Part(string call)
+        static IModelDoc2 Part(string call) { return Part(call, false); }
+
+        // write: the call changes the part, so it must be the script's own or one this server made (Ctx.WriteModel).
+        static IModelDoc2 Part(string call, bool write)
         {
-            IModelDoc2 doc = Ctx.Model();
+            IModelDoc2 doc = write ? Ctx.WriteModel(call) : Ctx.Model();
             if (doc == null || doc.GetType() != 1) Ctx.Fail(call + " works on the cabinet's master part; the active document is " + (doc == null ? "none" : "not a part (" + doc.GetTitle() + ")"));
             return doc;
         }
@@ -113,7 +116,7 @@ namespace SwLib
             double pitch = 32, double setback = 37, double first = 37, double last = 37, double pinD = 5, double pinDepth = 13,
             double hingeCupD = 35, double hingeBore = 5, double hingeDepth = 13, double hingeInset = 100)
         {
-            Part("Cab.Start");
+            Part("Cab.Start", true);
             double[] vals = { w, h, d, ply, back, toe, reveal, pitch, setback, first, last, pinD, pinDepth, hingeCupD, hingeBore, hingeDepth, hingeInset };
             string[] names = { "cab_w", "cab_h", "cab_d", "ply_t", "back_t", "toe_h", "reveal", "sys_pitch", "sys_setback", "sys_first", "sys_last", "pin_d", "pin_depth",
                 "hinge_cup_d", "hinge_bore", "hinge_depth", "hinge_inset" };
@@ -144,7 +147,7 @@ namespace SwLib
         public static IFeature Panel(string name, string thin, object x, object y, object z, object sizeX, object sizeY, object sizeZ,
             string material = "", string grain = "L", string lengthAxis = null, string band = "")
         {
-            IModelDoc2 doc = Part("Cab.Panel");
+            IModelDoc2 doc = Part("Cab.Panel", true);
             if (string.IsNullOrEmpty(name) || name.Trim() != name) Ctx.Fail("Cab.Panel: the panel needs a purpose name such as \"Side left\"");
             if (name.IndexOfAny(new char[] { ';', '=', '@', '"' }) >= 0) Ctx.Fail("Cab.Panel: the name '" + name + "' cannot hold ; = @ or a quote");
             int t = AxisIndex(thin); if (t < 0) Ctx.Fail("Cab.Panel '" + name + "': thin is the axis of the sheet thickness, \"X\", \"Y\" or \"Z\", not '" + thin + "'");
@@ -387,7 +390,7 @@ namespace SwLib
         // afterwards. Returns the assembly's path.
         public static string Assemble(string folder, string name, string[] moving = null, bool overwrite = false, string featureName = "Save panels")
         {
-            IModelDoc2 doc = Part("Cab.Assemble"); ISldWorks app = Ctx.App;
+            IModelDoc2 doc = Part("Cab.Assemble", true); ISldWorks app = Ctx.App;
             string master = doc.GetPathName();
             if (string.IsNullOrEmpty(master)) Ctx.Fail("Cab.Assemble: save the master first (sw_session save_as): the parts refer to it by its file");
             if (doc.SketchManager.ActiveSketch != null) Ctx.Fail("a sketch is still open: Close() it first");
@@ -397,6 +400,8 @@ namespace SwLib
             if (string.IsNullOrEmpty(folder) || !Path.IsPathRooted(folder)) Ctx.Fail("Cab.Assemble: folder is a full local path such as C:\\...\\cabinet");
             if (folder.StartsWith("\\\\", StringComparison.Ordinal)) Ctx.Fail("Cab.Assemble: " + folder + " is a network path; SOLIDWORKS saves the parts to a local folder (copy or deliver them afterwards)");
             if (!Directory.Exists(folder)) Ctx.Fail("Cab.Assemble: the folder " + folder + " does not exist");
+            if (string.Equals(Path.GetFullPath(folder).TrimEnd('\\', '/'), (Path.GetPathRoot(Path.GetFullPath(folder)) ?? "").TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
+                Ctx.Fail("Cab.Assemble: " + folder + " is the root of a drive; give a folder of its own, such as a cabinet folder in the work or project folder");
             if (string.IsNullOrEmpty(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) Ctx.Fail("Cab.Assemble: name is the assembly's file name without its extension");
             Sk.CheckFeatureName(doc, featureName, "Save Bodies feature");
             List<CabPanel> panels = Read(doc);
@@ -423,84 +428,115 @@ namespace SwLib
                 if (!Par.ServerMade(path)) Ctx.Fail("Cab.Assemble: " + path + " exists and was not made by this server, so it is not replaced. Use another folder or name. Nothing was made.");
                 if (app.GetOpenDocumentByName(path) != null) Ctx.Fail("Cab.Assemble: " + path + " is open in SOLIDWORKS; close it first (sw_session close). Nothing was made.");
             }
-            foreach (string path in all) if (File.Exists(path)) { try { File.Delete(path); } catch (Exception e) { Ctx.Fail("Cab.Assemble: " + path + " could not be replaced (" + e.Message + "). Nothing was made."); } }
-
-            doc.ClearSelection2(true);
-            IFeature f = doc.FeatureManager.CreateSaveBodyFeature(Wrap(panels.Select(p => p.Body).ToList()), paths.ToArray(), asmPath, false, false) as IFeature;
-            if (f == null) Ctx.Fail("Cab.Assemble: SOLIDWORKS made no Save Bodies feature (CreateSaveBodyFeature returned nothing) for " + panels.Count + " bodies; the master is unchanged");
-            f.Name = featureName; if (f.Name != featureName) Ctx.Fail(Sk.NameRefused(doc, f, featureName, "feature"));
-
-            // The new parts: the waiver, saved, recorded as this server's, and their windows closed (the assembly keeps them loaded).
-            string masterFile = Path.GetFileName(master); List<string> missing = new List<string>(), unsaved = new List<string>();
-            foreach (string path in paths)
+            // A file being replaced is moved aside first and deleted only once the new set is saved; after a failure it goes back where
+            // nothing new was written, else it stays beside it under its .swmcp-old name, which is printed (audit 2026-12-14).
+            Dictionary<string, string> aside = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string path in all) if (File.Exists(path))
             {
-                IModelDoc2 pd = app.GetOpenDocumentByName(path) as IModelDoc2;
-                if (pd == null) { if (!File.Exists(path)) missing.Add(Path.GetFileName(path)); else Par.RecordMade(path); continue; }
-                IFeature stock = FirstBodyFeature(pd);
-                try { pd.Extension.get_CustomPropertyManager("").Add3("swmcp_waiver:" + (stock != null ? stock.Name : "part"), 30, "top-down: " + masterFile, 1); } catch { }
-                int e1 = 0, w1 = 0; bool ok = false; try { ok = pd.Save3(1, ref e1, ref w1); } catch { }
-                if (!ok || !File.Exists(path)) { unsaved.Add(Path.GetFileName(path) + " (error " + e1 + ")"); continue; }
-                Par.RecordMade(path);
+                string bak = path + ".swmcp-old-" + Guid.NewGuid().ToString("N").Substring(0, 8);
+                try { File.Move(path, bak); aside[path] = bak; }
+                catch (Exception e) { PutBack(aside); Ctx.Fail("Cab.Assemble: " + path + " could not be replaced (" + e.Message + "). Nothing was made."); }
             }
-            if (missing.Count > 0) Ctx.Fail("Cab.Assemble: feature '" + featureName + "' was made, but SOLIDWORKS wrote no file for " + string.Join(", ", missing.ToArray()) + "; Ft.Delete(\"" + featureName + "\") and try again");
-
-            IModelDoc2 asm = app.ActiveDoc as IModelDoc2;
-            if (asm == null || asm.GetType() != 2)
-            {
-                asm = app.GetOpenDocumentByName(asmPath) as IModelDoc2;
-                if (asm != null) { int ae = 0; app.ActivateDoc3(asm.GetTitle(), false, 1, ref ae); asm = app.ActiveDoc as IModelDoc2; } // 1: do not rebuild on activation
-            }
-            if (asm == null || asm.GetType() != 2) Ctx.Fail("Cab.Assemble: the parts were saved by feature '" + featureName + "', but no assembly is open after it; insert them into a new assembly with Asm.Insert, the first at the origin");
-            // Save Bodies makes the assembly from the default assembly template, whatever its units (feet and inches on the first
-            // install, t22 2026-12-14); the library reads and writes mm (DESIGN Z1), and this assembly is the library's own.
-            string unitsNote = "";
+            bool done = false;
             try
             {
-                int lin = asm.Extension.GetUserPreferenceInteger((int)SolidWorks.Interop.swconst.swUserPreferenceIntegerValue_e.swUnitsLinear, 0);
-                if (lin != (int)SolidWorks.Interop.swconst.swLengthUnit_e.swMM)
-                {
-                    asm.Extension.SetUserPreferenceInteger((int)SolidWorks.Interop.swconst.swUserPreferenceIntegerValue_e.swUnitSystem, 0, (int)SolidWorks.Interop.swconst.swUnitSystem_e.swUnitSystem_MMGS);
-                    int now = asm.Extension.GetUserPreferenceInteger((int)SolidWorks.Interop.swconst.swUserPreferenceIntegerValue_e.swUnitsLinear, 0);
-                    unitsNote = now == (int)SolidWorks.Interop.swconst.swLengthUnit_e.swMM ? " The assembly was set to MMGS (the template's length unit was not mm)." : " WARNING: the assembly's length unit is not mm and setting MMGS did not take.";
-                }
-            }
-            catch { }
-            IAssemblyDoc ad = (IAssemblyDoc)asm; object[] comps = ad.GetComponents(true) as object[]; List<string> fixedNames = new List<string>(), free = new List<string>();
-            if (comps != null) foreach (object o in comps)
-            {
-                IComponent2 c = o as IComponent2; if (c == null) continue;
-                string file = Path.GetFileNameWithoutExtension(c.GetPathName() ?? "");
-                CabPanel pan = panels.FirstOrDefault(p => string.Equals(SafeFile(p.Name), file, StringComparison.OrdinalIgnoreCase));
-                bool wantFree = pan != null && move.Contains(pan.Name), isFixed = c.IsFixed();
-                if (wantFree == isFixed)
-                {
-                    asm.ClearSelection2(true);
-                    if (c.Select4(false, null, false)) { if (wantFree) ad.UnfixComponent(); else ad.FixComponent(); }
-                    asm.ClearSelection2(true);
-                    if (c.IsFixed() == wantFree) Ctx.Fail("Cab.Assemble: component '" + c.Name2 + "' could not be " + (wantFree ? "freed" : "fixed") + " in the new assembly");
-                }
-                if (wantFree) free.Add(c.Name2); else fixedNames.Add(c.Name2);
-            }
-            if (fixedNames.Count + free.Count != panels.Count) Ctx.Fail("Cab.Assemble: the new assembly has " + (fixedNames.Count + free.Count) + " components for " + panels.Count + " panels; check it (sw_inspect components)");
-            int e2 = 0, w2 = 0; bool saved = false;
-            try { saved = string.IsNullOrEmpty(asm.GetPathName()) ? asm.Extension.SaveAs3(asmPath, 0, 1, null, null, ref e2, ref w2) : asm.Save3(1, ref e2, ref w2); } catch { }
-            if (!saved || !File.Exists(asmPath)) Ctx.Fail("Cab.Assemble: the assembly was made but not saved to " + asmPath + " (error " + e2 + "); save it with sw_session save_as");
-            Par.RecordMade(asmPath);
-            foreach (string path in paths)
-            {
-                IModelDoc2 pd = app.GetOpenDocumentByName(path) as IModelDoc2;
-                if (pd != null && !unsaved.Any(u => u.StartsWith(Path.GetFileName(path) + " ", StringComparison.OrdinalIgnoreCase))) { try { app.CloseDoc(pd.GetTitle()); } catch { } }
-            }
-            IModelDoc2 front = app.ActiveDoc as IModelDoc2;
-            if (front == null || front.GetType() != 2) { int ae = 0; app.ActivateDoc3(asm.GetTitle(), false, 1, ref ae); }
+                doc.ClearSelection2(true);
+                IFeature f = doc.FeatureManager.CreateSaveBodyFeature(Wrap(panels.Select(p => p.Body).ToList()), paths.ToArray(), asmPath, false, false) as IFeature;
+                if (f == null) Ctx.Fail("Cab.Assemble: SOLIDWORKS made no Save Bodies feature (CreateSaveBodyFeature returned nothing) for " + panels.Count + " bodies; the master is unchanged");
+                f.Name = featureName; if (f.Name != featureName) Ctx.Fail(Sk.NameRefused(doc, f, featureName, "feature"));
 
-            Ctx.Print("Assembly " + Path.GetFileName(asmPath) + " in " + folder + ": " + paths.Count + " parts saved from the bodies of " + masterFile + " by feature '" + featureName + "' (" +
-                string.Join(", ", paths.Select(x => Path.GetFileName(x)).ToArray()) + "), each with the waiver 'top-down: " + masterFile + "' (R5). " + fixedNames.Count + " components are fixed where their bodies are" +
-                (free.Count == 0 ? "" : "; floating for a mate: " + string.Join(", ", free.ToArray()) + " (for example Asm.Coincident(\"Door height\", Asm.Comp(\"" + free[0] + "\").Plane(\"Top Plane\"), \"Top Plane\"), then " +
-                    "Asm.Close(allowFree: \"the door swings on its hinges\"))") +
-                ". The assembly is now the active document. Save the master (sw_session save on " + masterFile + ") so the parts' references hold; after a change to the master, Cab.Follows() on the assembly checks every part." +
-                (unsaved.Count > 0 ? " NOT SAVED with their waiver, left open: " + string.Join(", ", unsaved.ToArray()) + "." : "") + unitsNote);
-            return asmPath;
+                // The new parts: the waiver, saved, recorded as this server's, and their windows closed (the assembly keeps them loaded).
+                string masterFile = Path.GetFileName(master); List<string> missing = new List<string>(), unsaved = new List<string>();
+                foreach (string path in paths)
+                {
+                    IModelDoc2 pd = app.GetOpenDocumentByName(path) as IModelDoc2;
+                    if (pd == null) { if (!File.Exists(path)) missing.Add(Path.GetFileName(path)); else Par.RecordMade(path); continue; }
+                    IFeature stock = FirstBodyFeature(pd);
+                    try { pd.Extension.get_CustomPropertyManager("").Add3("swmcp_waiver:" + (stock != null ? stock.Name : "part"), 30, "top-down: " + masterFile, 1); } catch { }
+                    int e1 = 0, w1 = 0; bool ok = false; try { ok = pd.Save3(1, ref e1, ref w1); } catch { }
+                    if (!ok || !File.Exists(path)) { unsaved.Add(Path.GetFileName(path) + " (error " + e1 + ")"); continue; }
+                    Par.RecordMade(path);
+                }
+                if (missing.Count > 0) Ctx.Fail("Cab.Assemble: feature '" + featureName + "' was made, but SOLIDWORKS wrote no file for " + string.Join(", ", missing.ToArray()) + "; Ft.Delete(\"" + featureName + "\") and try again");
+
+                IModelDoc2 asm = app.ActiveDoc as IModelDoc2;
+                if (asm == null || asm.GetType() != 2)
+                {
+                    asm = app.GetOpenDocumentByName(asmPath) as IModelDoc2;
+                    if (asm != null) { int ae = 0; app.ActivateDoc3(asm.GetTitle(), false, 1, ref ae); asm = app.ActiveDoc as IModelDoc2; } // 1: do not rebuild on activation
+                }
+                if (asm == null || asm.GetType() != 2) Ctx.Fail("Cab.Assemble: the parts were saved by feature '" + featureName + "', but no assembly is open after it; insert them into a new assembly with Asm.Insert, the first at the origin");
+                // Save Bodies makes the assembly from the default assembly template, whatever its units (feet and inches on the first
+                // install, t22 2026-12-14); the library reads and writes mm (DESIGN Z1), and this assembly is the library's own.
+                string unitsNote = "";
+                try
+                {
+                    int lin = asm.Extension.GetUserPreferenceInteger((int)SolidWorks.Interop.swconst.swUserPreferenceIntegerValue_e.swUnitsLinear, 0);
+                    if (lin != (int)SolidWorks.Interop.swconst.swLengthUnit_e.swMM)
+                    {
+                        asm.Extension.SetUserPreferenceInteger((int)SolidWorks.Interop.swconst.swUserPreferenceIntegerValue_e.swUnitSystem, 0, (int)SolidWorks.Interop.swconst.swUnitSystem_e.swUnitSystem_MMGS);
+                        int now = asm.Extension.GetUserPreferenceInteger((int)SolidWorks.Interop.swconst.swUserPreferenceIntegerValue_e.swUnitsLinear, 0);
+                        unitsNote = now == (int)SolidWorks.Interop.swconst.swLengthUnit_e.swMM ? " The assembly was set to MMGS (the template's length unit was not mm)." : " WARNING: the assembly's length unit is not mm and setting MMGS did not take.";
+                    }
+                }
+                catch { }
+                IAssemblyDoc ad = (IAssemblyDoc)asm; object[] comps = ad.GetComponents(true) as object[]; List<string> fixedNames = new List<string>(), free = new List<string>();
+                if (comps != null) foreach (object o in comps)
+                {
+                    IComponent2 c = o as IComponent2; if (c == null) continue;
+                    string file = Path.GetFileNameWithoutExtension(c.GetPathName() ?? "");
+                    CabPanel pan = panels.FirstOrDefault(p => string.Equals(SafeFile(p.Name), file, StringComparison.OrdinalIgnoreCase));
+                    bool wantFree = pan != null && move.Contains(pan.Name), isFixed = c.IsFixed();
+                    if (wantFree == isFixed)
+                    {
+                        asm.ClearSelection2(true);
+                        if (c.Select4(false, null, false)) { if (wantFree) ad.UnfixComponent(); else ad.FixComponent(); }
+                        asm.ClearSelection2(true);
+                        if (c.IsFixed() == wantFree) Ctx.Fail("Cab.Assemble: component '" + c.Name2 + "' could not be " + (wantFree ? "freed" : "fixed") + " in the new assembly");
+                    }
+                    if (wantFree) free.Add(c.Name2); else fixedNames.Add(c.Name2);
+                }
+                if (fixedNames.Count + free.Count != panels.Count) Ctx.Fail("Cab.Assemble: the new assembly has " + (fixedNames.Count + free.Count) + " components for " + panels.Count + " panels; check it (sw_inspect components)");
+                int e2 = 0, w2 = 0; bool saved = false;
+                try { saved = string.IsNullOrEmpty(asm.GetPathName()) ? asm.Extension.SaveAs3(asmPath, 0, 1, null, null, ref e2, ref w2) : asm.Save3(1, ref e2, ref w2); } catch { }
+                if (!saved || !File.Exists(asmPath)) Ctx.Fail("Cab.Assemble: the assembly was made but not saved to " + asmPath + " (error " + e2 + "); save it with sw_session save_as");
+                Par.RecordMade(asmPath);
+                foreach (string path in paths)
+                {
+                    IModelDoc2 pd = app.GetOpenDocumentByName(path) as IModelDoc2;
+                    if (pd != null && !unsaved.Any(u => u.StartsWith(Path.GetFileName(path) + " ", StringComparison.OrdinalIgnoreCase))) { try { app.CloseDoc(pd.GetTitle()); } catch { } }
+                }
+                IModelDoc2 front = app.ActiveDoc as IModelDoc2;
+                if (front == null || front.GetType() != 2) { int ae = 0; app.ActivateDoc3(asm.GetTitle(), false, 1, ref ae); }
+
+                Ctx.Print("Assembly " + Path.GetFileName(asmPath) + " in " + folder + ": " + paths.Count + " parts saved from the bodies of " + masterFile + " by feature '" + featureName + "' (" +
+                    string.Join(", ", paths.Select(x => Path.GetFileName(x)).ToArray()) + "), each with the waiver 'top-down: " + masterFile + "' (R5). " + fixedNames.Count + " components are fixed where their bodies are" +
+                    (free.Count == 0 ? "" : "; floating for a mate: " + string.Join(", ", free.ToArray()) + " (for example Asm.Coincident(\"Door height\", Asm.Comp(\"" + free[0] + "\").Plane(\"Top Plane\"), \"Top Plane\"), then " +
+                        "Asm.Close(allowFree: \"the door swings on its hinges\"))") +
+                    ". The assembly is now the active document. Save the master (sw_session save on " + masterFile + ") so the parts' references hold; after a change to the master, Cab.Follows() on the assembly checks every part." +
+                    (unsaved.Count > 0 ? " NOT SAVED with their waiver, left open: " + string.Join(", ", unsaved.ToArray()) + "." : "") + unitsNote);
+                done = true; return asmPath;
+            }
+            finally { if (done) DropAside(aside); else PutBack(aside); }
+        }
+
+        // After a failed Cab.Assemble: each file moved aside goes back where no new file was written; one that cannot is named.
+        static void PutBack(Dictionary<string, string> aside)
+        {
+            foreach (KeyValuePair<string, string> kv in aside)
+            {
+                bool back = false; try { if (!File.Exists(kv.Key)) { File.Move(kv.Value, kv.Key); back = true; } } catch { }
+                if (!back) Ctx.Print("Cab.Assemble: the earlier " + Path.GetFileName(kv.Key) + " is kept as " + kv.Value + " (a new file is at its name, or it could not be moved back).");
+            }
+        }
+
+        // After Cab.Assemble saved the new set: the earlier files go.
+        static void DropAside(Dictionary<string, string> aside)
+        {
+            foreach (KeyValuePair<string, string> kv in aside)
+            {
+                try { File.Delete(kv.Value); } catch (Exception e) { Ctx.Print("Cab.Assemble: the earlier copy " + kv.Value + " could not be deleted (" + e.Message + "); delete it by hand."); }
+            }
         }
 
         // The first feature of a part that owns a body's faces: the Stock feature of a part made by Save Bodies.

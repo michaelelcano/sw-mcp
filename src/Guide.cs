@@ -76,7 +76,7 @@ namespace SwMcp
             "  iterate         change a part that is already built, in place: find the dimension, the one-call changes, checkpoints, restore, checks\n" +
             "  adopt           take over a sketch the user drew in SOLIDWORKS: read it, state the reading, heal, trace, define, keep the user's\n" +
             "  outline         read sw_inspect outline: parameters, features, the axis tags, finding the dimension a request means\n" +
-            "  modeling-rules  the rules every part follows (R1 to R25) and how the assistant defines a sketch (the intent procedure)\n" +
+            "  modeling-rules  the rules every part follows (R1 to R34) and how the assistant defines a sketch (the intent procedure)\n" +
             "  sheet-metal     plate parts for the plasma table and the press brake: sm_t / sm_r / sm_k, flanges, bends, flat DXF, bend list\n" +
             "  sketch          Sk: begin on a plane or face, draw at final size, relations, named dimensions, close fully defined\n" +
             "  parameters      Par: global variables with notes, binding dimensions, expressions, one-call changes, inch values\n" +
@@ -96,7 +96,7 @@ sw_guide sheet-metal: plate parts for the plasma table and the press brake
 1. Parameters first (R27). One thickness, one bend radius and one K-factor per part, as parameters with a note:
    Sm.SetIn(""sm_t"", 0.25, ""plate"") writes ""sm_t"" = 0.25in (always a plain decimal: ""1/4in"" reads 0.00984 mm on this seat).
    Then sm_r (usually the expression ""sm_t"") and sm_k (0.44 for air-bent mild steel) with a note that says placeholder until a
-   test bend on the brake sets them (M10); every bend line prints ""(placeholder, M10)"" while they are.
+   test bend on the brake sets them; every bend line prints ""(placeholder)"" while they are.
 2. The base flange. Sketch the profile the way the drawing dimensions it (outside or inside), fully defined, then
    Ft.BaseFlange(""Plate"", ""Plate profile"") for a closed profile (a flat plate), or with depth (a number, a parameter, Ft.MidPlane)
    for an open profile (a formed channel or angle). Thickness, radius and K are pushed from the parameters into the Sheet-Metal
@@ -107,7 +107,7 @@ sw_guide sheet-metal: plate parts for the plasma table and the press brake
    minus sm_t. A bottom-face edge makes a down flange. Ft.EditFlange(name, length, angle, position) changes one.
 4. Bends. Draw one line edge to edge on the face, located from a datum edge with a named dimension, fully defined; then
    Ft.SketchedBend(""Bend 1"", face, ""Bend 1 line"", ""bend1_a"", fixedFace: new double[] { x, y, z }). The fixed side is a point
-   on the face that stays put. A bend made after a cut works (the fixed face is selected too, PROBES P41c).
+   on the face that stays put. A bend made after a cut works (the fixed face is selected too).
 5. A radius of its own only with a reason: radius: 3, radiusWhy: ""..."" (R27 refuses it otherwise).
 6. After changing sm_t, sm_r or sm_k: Sm.Sync() writes them into the base flange and every bend, and rebuilds twice so linked
    flange heights follow. Sm.Check() runs R27 (values match the parameters) and R26 (holes near bend lines, holes under 1.5 t to drill).
@@ -293,7 +293,9 @@ R11 Dimension to functional datums (the mating face, the centre line), not in ch
 R12 Driven (reference) dimensions are allowed, listed, and never count toward definition.
 R13 Dimension text sits outside the profile and does not overlap (the library places it).
 R14 Features and sketches have purpose names, never Sketch3 or Boss-Extrude2.
-R15 End conditions state intent: Through All for a through hole, Mid Plane for a symmetric boss.
+R15 End conditions state intent: Through All for anything that must go through; Up To Surface or Offset From Surface for flush with, or a
+    set distance from, a core face (Ft.UpToFace, Ft.OffsetFromFace); Mid Plane for a symmetric boss; Blind only for a depth of its own;
+    never Up To Next (it follows whatever face happens to come next).
 R16 Sketch on the plane or face where the feature starts; an offset plane has a named offset.
 R17 Nothing comes from automatic dimensioning (FullyDefineSketch, AutoDimension, auto_N names). No waiver.
 R18 Locations are baseline from a datum, not three or more in a row.
@@ -306,14 +308,26 @@ R24 A rough sketch the user drew and the assistant adopted is kept exactly as dr
     used by a feature (sw_guide adopt). Health: INFO.
 R25 A reference body (a scan, another maker's STEP) is kept apart: 'Reference' folder, hidden, out of volume, mass, box and exports.
 R26 and R27 (sheet metal: made as cut and bent; thickness, bend radius and K-factor from sm_t, sm_r, sm_k) come with the sheet-metal
-    library.
-Also ERROR in health: rebuild errors, broken or disabled equations. INFO: suppressed features, body count, configurations.
+    library. R28 (mates to datums) is in sw_guide assemblies; R29 is about the published server, not a part.
+R30 Nothing is built on a fillet, chamfer or pattern or mirror copy: no sketch on its face, no relation, dimension or end condition to its
+    edges; a change to the radius or count removes or renumbers them, and a relation can silently move to another piece.
+    Fillets on fillets and copies of copies are the normal chains. Health: ERROR.
+R31 Details tie to the core (the first body feature, shells, and what Ft.Core names), so each can be suppressed or deleted without another
+    failing. A detail built on a detail: NOTE; sw_check suppress shows what goes with each.
+R32 No accidental alignment: a sketch point on a vertex or edge of the core is tied there by a relation, not put there by numbers.
+    Health: NOTE.
+R33 A Blind depth equal to the distance to a core face is meant to reach it: Up To Surface, Offset From Surface or Through All. Health: NOTE.
+R34 Mates go to component planes, origins, axes or core faces, never a fillet, chamfer or pattern-copy face: Asm refuses; health ERROR A4.
+Also ERROR in health: rebuild errors, broken equations. INFO: suppressed features, body count, configurations.
 The verdict line is HEALTH: clean (n notes, m info), or HEALTH: n errors.
 
 How the assistant defines a sketch (the intent procedure). Design intent is how the model behaves when a dimension changes: every relation and
 every driving dimension answers ""if something changes, what must stay true?"". Always zero, level, square, the same, smooth or centred
 is a relation; a value someone chooses, makes or inspects is a dimension, measured from the datum the function makes it relative to and
 named for its purpose.
+0. Settle the layout before building here. While what goes where is still being decided, a dimensioned diagram or a quick code
+   model answers it in seconds; a model built to these rules ties every detail to its core and is costly to rearrange. Build in
+   SOLIDWORKS once the layout is agreed, from its parameter table, and change the model in place from then on.
 1. Intent table first, in a comment at the top of the script: the datums, the parameters, derived values as expressions, the facts that
    are always true, and for each feature the reference it is located from.
 2. Order: geometry at true size, then the intent relations, then the ties to datums, then dimensions, then Close.
@@ -324,20 +338,33 @@ named for its purpose.
    fixed distance from an edge: a dimension to that edge. Spacing: centre to centre. Level: Horizontal.
 5. Zero and 90 deg are relations, never dimensions. ""The same by intent"" is expressed once; ""the same by coincidence"" stays two
    values. Tangency is a relation wherever a curve blends into its neighbour. No accidental alignments, no Fixed relations.
-6. Datums: the origin is the part's functional datum (a symmetric part centred on it, a part that mounts on faces with its mounting
-   corner there, a turned part's axis on a base-plane intersection). Every sketch is tied to the origin, base planes or stable geometry.
+6. The reference rule. The first feature goes on the origin and the standard planes, the origin on a symmetry plane when the part has
+   one (a part that mounts on faces with its mounting corner there, a turned part's axis on a base-plane intersection). Every later
+   feature is tied by relations to what it must follow, the way a person sketches: lines start on edges, vertices and midpoints of the
+   geometry they belong to (Coincident, Collinear, Midpoint, Equal, Horizontal or Vertical to a vertex, AtIntersection, Tangent, each
+   with s.Ref(edge or vertex); sw_guide sketch). A dimension to a plane only for a position fixed in space by design. Targets, most
+   stable first: origin and standard planes; earlier sketch entities; planes made from core faces; core faces; core edges and vertices.
+   Never fillet, chamfer, pattern-copy or detail geometry (R30, R31). Convert Entities only for the whole outline of a core face.
 7. Baseline, not chains: each location from the same datum; a chain only inside a functional group (a pattern's pitch).
 8. Dimension what is specified, made and inspected: holes by diameter, rounds by radius, a hex across flats, a slot centre to centre
    and its width. Never to an arc's tangent point or a virtual sharp.
 9. Rounds and chamfers are features unless the radius is the profile's shape (slot ends). Angles only when the angle is the design
    value; orientation is a relation.
-10. Face sketches: locate from the origin and base planes when the datum lies on one; from a model edge only when it bounds an early,
-    stable feature; never from fillet or chamfer edges or pattern instances.
+10. Sketch plane and snaps. When a feature need not start on a face, sketch on a standard plane and snap to the core's edges projected
+    onto it: a relation to an edge off the plane acts on its projection, and a standard plane never moves or splits. A
+    point on a model edge slides along the edge's infinite line (an arc: its full circle), so it needs a second constraint. Midpoint of
+    a model edge only on an edge nothing before the sketch can split: a split moves the point to the middle of one piece with no error
+    and no dangling relation (P97); for ""centred on the part"" use Symmetric about a plane or the midpoint of a sketch line.
 11. Construction geometry only for real datums (an axis, a symmetry line, a bolt circle, a pattern frame, a slot axis).
 12. Names: snake_case, what it measures: hole_d, hole_pitch_x, slot_len_cc, hex_af, flange_d (suffixes _d _r _t _w _h _len _pitch
     _inset _af _ang _n).
 13. When Close fails, read its ""Missing in"" list: each line is a decision the script did not state.
-14. After the part builds: sw_check flex, then health.
+14. After the part builds: sw_check flex, then suppress, then health.
+15. Feature order: reference geometry; the core (base, main bosses, shell; a fillet that must keep an even wall goes before the shell,
+    said in the intent table as the exception and named in Ft.Core); details, each tied to the core only; draft; patterns and mirrors; fillets and chamfers
+    last, largest first, with nothing built on them (R30, R31; sw_check suppress tests it).
+16. To change a sketch segment that later features use, draw its successor and s.Replace(old, new) (Replace Entity): their references
+    move to the new segment. Delete and redraw breaks them (in a test, 5 of 8 relations dangled).
 ";
     }
 }

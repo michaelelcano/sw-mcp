@@ -912,16 +912,16 @@ to X6 (Phase 10). Every call below was compiled with `sw-mcp.exe compile` first.
   shared value changes, and sharing one file did not lose anything; the help's warning was not reproduced. Not tried: an edit of a
   linked equation in SOLIDWORKS' own Equations dialog.
 
-## P81 to P89 and P46: making kit and cabinets (live 2026-12-14, 1:05 to 1:30 pm PST, in-process host, scratch parts `sw-mcp-work\probes\p82_holes.SLDPRT` and `p46_cab.SLDPRT`, assembly `tests\mcm_insert_test.SLDASM`)
+## P81 to P89 and P46: making kit and cabinets (live 2026-12-14, 1:05 to 1:30 pm PST, in-process host, scratch parts `sw-mcp-work\probes\p82_holes.SLDPRT` and `p46_cab.SLDPRT`, a scratch assembly holding one vendor part)
 
 **Rule found twice: an array of COM objects handed to SOLIDWORKS is `DispatchWrapper[]`, never a plain `object[]`** (as P71 found for
 mates). `IModelDocExtension.RayIntersections` with a plain `object[]` of bodies raised an access violation (1:24 pm PST; never call it
 that way again). `IFeatureManager.CreateSaveBodyFeature` with a plain `object[]` returned null and left an empty assembly file. Both
 work with `DispatchWrapper[]`.
 
-**P81 vendor file (McMaster 91292A113).** File properties read through `Extension.CustomPropertyManager[""]`: `PartNo`, `Material`
-("18-8 Stainless Steel"), `Finished Material`, `Vendor`, `Copyright`, `CAD Model Disclaimer and Terms of Use`, `Desc1` to `Desc3`,
-`Product Detail Link`. The part's Material feature is empty: density 1000 kg/m3, mass 0.1191 g for 119.07 mm3.
+**P81 vendor file (a vendor's SOLIDWORKS part for an M3 x 10 socket head screw, supplied by the user).** File properties read
+through `Extension.CustomPropertyManager[""]`: `PartNo`, `Material` (the material as text, a stainless grade here), `Finished
+Material`, `Vendor`, `Copyright`, a terms-of-use property, `Desc1` to `Desc3`, `Product Detail Link`. The part's Material feature is empty: density 1000 kg/m3, mass 0.1191 g for 119.07 mm3.
 
 **P82 and P83 Hole Wizard, `HoleWizard5(type, standard, fastenerType, size, endType, diameter, depth, length, value1..value12, threadClass, reverse, featureScope, autoSelect, ...)`, ISO = standard 8.**
 - Counterbore 0 / 139 (in use since P69). Countersink 1 / 140 `"M4"` through all: made; value1 = countersink diameter, value2 = angle
@@ -1059,6 +1059,84 @@ configurations vary dimensions, not variables.
 - Built 3:30 pm PST in `Ft.Hole` (lib/FtHole.cs): a blind tap gets `Type = 46`, and a blind tap or insert gets a second
   pass that sets the drill angle alone and fails loudly when it does not read back.
 
+## P96 Equations added without a solve (live 2026-12-14, 6:28 to 6:36 pm PST, in-process host, SOLIDWORKS pid 6880; a scratch rehearsal of the camera module part, 59 features)
+
+- **Why:** stage times of the camera module build grew from 22 s to over 120 s. Timed in one script: a sketch with 4 dimensions closed
+  in 2.3 s without parameter links and 19.9 s with 4 (`Bind`); a cut took 4.3 s with a plain depth and 11.7 s with a bound one.
+  A full rebuild of the part (`ForceRebuild3` or `EditRebuild3`) took 2.7 to 2.9 s. Sketch calls themselves took 80 to 250 ms.
+- `IEquationMgr.Add2(-1, text, true)` (solve) took 1.8 s; `Add2(-1, text, false)` took 10 to 36 ms. `Par.Bind` called it twice
+  (once in `Par.Eval` for a temporary `__eval`, once for the link), so each link cost two rebuilds.
+- **Without a solve the value is there at once:** `get_Value` right after `Add2(..., false)` read 7 for `"wall" * 2` and 35.925
+  for `"lip_drop" + 1`; a dimension reference (`"probe2_w@Probe timing 2" + 1` = 8), a function (`tan("gusset_ang") * 10` = 10)
+  and an inch variable (`"bar_len" / 2` = 152.4) evaluated too.
+- **A bad expression is still refused without a solve:** an unknown name and a syntax error (`3 +* 2`) both returned -1, as with a
+  solve.
+- **A link added without a solve moves geometry only at the next rebuild:** binding a 10 mm dimension to `"wall" * 2` left it at
+  10 mm; `EvaluateAll` (0 ms) did not change it; `EditRebuild3` made it 7 mm. `Par.Bind` only links a dimension to an expression
+  that already equals it, so nothing waits for that rebuild.
+- Changed (built 2026-12-14, Phase 12): `Par.Bind`, `Par.Eval`, the global-variable add in `Par.Write` and the suppression condition in `Ft` add with
+  `solve = false`.
+
+## P97 Relations to model geometry, and what happens when the edge is split (live 2026-12-14, 6:38 to 6:44 pm PST, in-process host, SOLIDWORKS pid 6880; scratch part `sw-mcp-work\probes\p97_snap.SLDPRT`)
+
+Block 100 x 60 x 20 on the Top Plane with a 20 mm through hole; sketch 'P97 snaps' on its top face; points and lines made with
+`AddToDB` on (no inference), then each relation added with `SketchAddConstraints` on a sketch entity and a model edge or vertex
+(`IEntity.Select4`):
+- **Every relation the library lacked is accepted against model geometry:** `sgATMIDDLE` point + model edge (type 12; the point
+  went to the edge's midpoint), `sgSAMELENGTH` line + model edge (14; the line became 60 mm), `sgHORIZONTALPOINTS2D` and
+  `sgVERTICALPOINTS2D` point + model vertex (25, 26), `sgCOINCIDENT` model vertex + sketch line (9; the line's infinite extension
+  passes through the vertex), `sgATINTERSECT` point + two model edges (13), `sgCOLINEAR` line + model edge, `sgTANGENT` line +
+  the hole's circular edge.
+- `ISketchRelation.GetEntities` returns the model edge or vertex as an `ISketchSegment` or `ISketchPoint` whose `GetSketch` is the
+  sketch itself; `GetSketchSegments` does not list it (the sketch kept its 4 segments). SOLIDWORKS holds a hidden projected copy.
+- **Off the sketch plane:** in a sketch on the Top Plane (y = 0), midpoint of the top front edge (y = 20) put the point at
+  (0, 0, 30) and collinear with the top right edge put the line at x = 50: the relation acts on the projection.
+- **Change test:** block 100 x 60 -> 140 x 80 and one rebuild: every snapped entity followed (midpoint at the new centre, the equal
+  line 80 mm, the aligned points and the intersection at the new corner, the line through the vertex re-aimed at the new corner,
+  both projected snaps); 0 dangling, 0 broken.
+- **Split test (the research's open question):** a 10 x 10 mm notch cut through the middle of the front edge and moved before the
+  sketches (`ReorderFeature`, swMoveBefore). **The midpoint relation re-attached to one piece without any error:** the point jumped
+  from x = 0 to x = -37.5 (the middle of the left piece, -70 to -5), with 0 dangling, 0 broken and no rebuild warning; the projected
+  midpoint jumped the same way. Collinear and intersection relations on the same edge stayed right (any piece gives the same line
+  and corner). Deleting the notch put the point back at x = 0. Only the change report saw it ("moved P0.1 (0, -40) -> (-37.5,
+  -40)").
+
+## P98 Replace Entity versus delete and redraw (live 2026-12-14, 6:44 to 6:46 pm PST, same part)
+
+- **`ISketchManager.SketchReplace2(false, false)`** with the old segment selected first (`Select4(false)`) and the new one second
+  (`Select4(true)`) returned true. The old line went, the new one took its place: the `block_w` dimension stayed on it, and every
+  relation in later sketches that referenced the edge or face it made (8 in 'P97 snaps', 2 in 'P97 projection') stayed attached,
+  0 dangling, no rebuild warning. The old line's own Horizontal relation went with it (the sketch became under defined).
+- **Delete and redraw the same line instead:** 5 of the 8 relations in 'P97 snaps' (types 12, 25, 26, 27, 13: midpoint, both
+  vertex alignments, collinear, intersection) and 1 of 2 in 'P97 projection' dangled; both sketches got the rebuild warning
+  `swSketchErrorExtRefFail`; `block_w` was deleted with the line.
+
+## P99 The mates the library lacked (live 2026-12-14, 6:52 to 6:56 pm PST, in-process host, SOLIDWORKS pid 6880; scratch parts and assembly `sw-mcp-work\probes\p99_*`)
+
+A base 80 x 10 x 40 with a 10 mm hole at x = 25, a tab 20 x 10 x 10 and a pin 10 x 30, faces named in the parts; one fresh component
+per mate, each made with `CreateMateData(type)`, its typed data filled, then `CreateMate`:
+- **Width** (`IWidthMateFeatureData`: `WidthSelection` = the base's two end faces, `TabSelection` = the tab's two side faces,
+  `ConstraintType` = `swMateWidth_Centered` 0): made as `MateWidth`, error 0; the tab moved from x = 10 to x = 0.
+- **Profile Center** (`IProfileCenterMateFeatureData`: the tab's bottom face and the base's top face, `MateAlignment` 1 anti-aligned,
+  `LockRotation` false, `OffsetDistance` 0): `MateProfileCenter`, error 0; the tab went to (0, 10, 0) and read **fully constrained
+  (status 3)**: a rectangle on a rectangle also lines up the edges. One dimension D1 = 0 (the offset).
+- **Symmetric** (`ISymmetricMateFeatureData`: `SymmetryPlane` the base's Right Plane, unwrapped; `EntitiesToMate` two entities):
+  **two component Right Planes: `CreateMate` returned null** with alignment 0, 1 or 2. Two faces (one tab's right face, the other's
+  left): `MateSymmetric`, error 0, the tabs went to x = -30 and 30 about x = 0. A wrapped `SymmetryPlane` threw "Specified cast is not
+  valid".
+- **Tangent** (`ITangentMateFeatureData`: the pin's side and the base's top face): `MateTangent`, error 0; the pin lay down on the top
+  face (its axis 5 mm above it).
+- **Perpendicular** (`IPerpendicularMateFeatureData`, the pin's Top Plane and the base's Right Plane; no alignment member): made,
+  error 0.
+- **Concentric with `LockRotation` = true**: made; `GetDefinition()` reads `LockRotation` True back.
+- **Distance limit** (`IDistanceMateFeatureData` with `IsAdvancedMate` true, `Distance` 20, `MinimumDistance` 10, `MaximumDistance`
+  30 mm): made as **`MateLimitDistanceDim`** named LimitDistance1; one display dimension, D1 = 20; the range is read back from the
+  definition only (advanced True, 20, 10, 30). The pin moved to y = -20 (the other side of the plane).
+- **Angle limit** (`IAngleMateFeatureData`, `IsAdvancedMate`, `Angle` 30, `MinimumAngle` 0, `MaximumAngle` 90 deg):
+  **`MateLimitPlanarAngleDim`**, D1 = 30 deg; the tab stayed at 0 deg, inside the range.
+- `AsmRead.FreeOf` read "it moves freely" for every one of them: mates made outside `Asm` have no record, so the free read has nothing
+  to work from (the library's own mates now record their kind).
+
 ## Other observations
 
 - **SOLIDWORKS memory over a long test session (2026-12-12).** After about 24 h and 708 new documents in one SOLIDWORKS session
@@ -1158,7 +1236,7 @@ not found in the help. Each probe's question and fallback are in DESIGN.md secti
 **P39 sheet metal.**
 - `(BaseFlangeFeatureData)fm.CreateDefinition((int)swFeatureNameID_e.swFmBaseFlange)`, then `Initialize(...)` (required: without it
   `CreateFeature` returns null with no error), then `OverrideDefaultSheetMetalParameters`, `Thickness`, `BendRadius`, then
-  `fm.CreateFeature(d)`. The help's probe call is `Initialize(false, true, null, true, 2, true, 0.5, 0.0001, 0.0001)`.
+  `fm.CreateFeature(d)`. `Initialize` takes the flange's options as its arguments; `sw_api_docs` gives their names and order.
 - Edge flange: `swFmEdgeFlange`, edges added to the definition; `OffsetType` (`swFlangeOffsetTypes_e`): Blind 1, UpToVertex 2,
   UpToSurface 3, FromSurface 4, MidPlane 5, UptoEdgeAndMerge 6. Sketched bend: `swFmSketchBend`.
 - K-factor: not a dimension. `ISheetMetalFeatureData.GetCustomBendAllowance()` → `ICustomBendAllowance` with Type 2 (K-factor) and

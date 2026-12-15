@@ -1,6 +1,7 @@
 // Vendor parts (docs/DESIGN.md Y1; PROBES P81, P84): a purchased part's CAD file, kept by its part number in the vendor library folder,
 // a host setting (vendor_root in sw-mcp.json or SWMCP_VENDOR_ROOT; src/HostConfig.cs). Nothing here downloads anything and nothing
-// writes a vendor file: a file that is not there is fetched by the user, or by the assistant's browser, into that folder. A vendor file
+// writes a vendor file: a file that is not there is supplied by the user, who gets it from the vendor under the vendor's terms and
+// puts it in that folder; the assistant never fetches one. A vendor file
 // says what it is through its custom properties (PartNo, Vendor, Material, Desc1, Desc2, Product Detail Link), which is all that is
 // read; no vendor, no part number and no path is built into the library (R29).
 //   Vendor.Root                      the vendor library folder ("" when the server gave none)
@@ -166,8 +167,8 @@ namespace SwLib
         {
             string p = (pn ?? "").Trim();
             return "there is no file for part number '" + p + "' in the vendor library folder " + searched + (Directory.Exists(searched) ? "" : " (the folder does not exist)") +
-                " (looked for " + p + "_*.SLDPRT, " + p + ".SLDPRT, " + p + "*.step and " + p + "*.stp in the folder itself). This server downloads nothing: the user, or the assistant's browser, " +
-                "downloads the part's CAD file (SLDPRT, else STEP) from the vendor's own page for that part number into that folder; then call again";
+                " (looked for " + p + "_*.SLDPRT, " + p + ".SLDPRT, " + p + "*.step and " + p + "*.stp in the folder itself). This server downloads nothing, and the assistant does not fetch vendor files: " +
+                "ask the user to get the part's CAD file (SLDPRT, else STEP) from the vendor for that part number and put it in that folder; then call again";
         }
 
         // The part file to insert for a vendor file: the SLDPRT itself, or for a STEP file the part converted from it earlier, kept

@@ -30,7 +30,8 @@ can be changed in place after the first build.
 
 The server opens files it did not create read-only by default. `sw_exec`, `sw_set_dimensions` and `sw_parameters` refuse to change
 those files unless `user_file_ok` is true, and `save` refuses them the same way. `sw_exec` `save` true never saves them, even
-with `user_file_ok`. Work on a copy, made with `sw_session` `save_as` and `copy` true.
+with `user_file_ok`. Work on a copy, made with `sw_session` `save_as` and `copy` true. These guards keep a careful client from
+mistakes; they are not a sandbox (Security, below).
 
 ### The modeling library
 
@@ -59,8 +60,12 @@ script, the host closes any sketch the script left open and clears the selection
 
 ## Requirements
 
-- Windows, with SOLIDWORKS installed and its API interop assemblies under `api\redist`. `build.ps1` uses the newest one, or the
-  folder given with `-SwRedist`.
+- Windows, with SOLIDWORKS installed and its API interop assemblies under `api\redist`. `build.ps1` uses the newest one under
+  Program Files, or the folder given with `-SwRedist` (`install.ps1 -SwRedist` passes it on).
+- SOLIDWORKS with its user interface in English. The library finds the standard planes by their English names (`Front Plane`,
+  `Top Plane`, `Right Plane`), the guide topics use those names, and the guard that keeps `sw_dialog` from pressing a save button
+  knows a save prompt by its English words: in another language it does not see one. Other languages are an open item
+  (`docs/DESIGN.md` Z28).
 - The .NET Framework 4 compiler that ships with Windows (`csc.exe` under `%WINDIR%\Microsoft.NET\Framework64\v4.0.30319`).
 - Python 3 for `install.py` and the tests.
 - An MCP client that starts stdio servers, or one that connects over HTTP (Network access, below).
@@ -72,15 +77,17 @@ script, the host closes any sketch the script left open and clears the selection
 Run `install.ps1` from the source folder in a normal PowerShell as the Windows user who runs SOLIDWORKS.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 [-InstallDir <folder>] [-HostName <name>] [-ProjectRoot <folder>] [-WorkDir <folder>] [-VendorRoot <folder>] [-RegisterClaude]
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 [-InstallDir <folder>] [-HostName <name>] [-ProjectRoot <folder>] [-WorkDir <folder>] [-VendorRoot <folder>] [-LockedFlags <flag,flag>] [-SwRedist <folder>] [-RegisterClaude]
 ```
 
 The script runs these steps in order.
 
 1. Refuses to run in an elevated PowerShell.
-2. Runs `build.ps1 -Out <InstallDir>`. The default folder is `%USERPROFILE%\sw-mcp`.
+2. Runs `build.ps1 -Out <InstallDir>`, with `-SwRedist` when it is given (SOLIDWORKS installed outside Program Files). The
+   default folder is `%USERPROFILE%\sw-mcp`.
 3. Writes `<InstallDir>\sw-mcp.json` with the values given on the command line and nothing else. If an older file differs, the
-   script keeps it as `sw-mcp.json.bak-<time>`, and when no value is given, the script leaves an existing file alone.
+   script keeps it as `sw-mcp.json.bak-<time>` and warns about any key of it the new file leaves out, and when no value is given,
+   the script leaves an existing file alone.
 4. Prints `sw-mcp.exe hostinfo` (whether the host is registered) and the elevated command below.
 5. Runs `install.py --exe <InstallDir>\sw-mcp.exe` only when `-RegisterClaude` is passed, and leaves `.claude.json` untouched
    without it.
@@ -108,29 +115,49 @@ SOLIDWORKS exits moves it into place.
 `%USERPROFILE%\.claude.json`. The command backs up the file first and creates the file when it is missing.
 `python install.py --remove` removes the entry again. Restart the client after either command so it picks up the change.
 
+Any other MCP client that starts stdio servers takes an entry like this in its configuration file: the command is the full path of
+`sw-mcp.exe`, with no arguments.
+
+```json
+{
+  "mcpServers": {
+    "sw-mcp": { "command": "<InstallDir>\\sw-mcp.exe", "args": [] }
+  }
+}
+```
+
 ### By hand
 
 `build.ps1 -Out <folder>` builds `sw-mcp.exe` and `SwMcpHost.dll` into that folder and never writes or deletes `sw-mcp.json`.
 
 ### Network access
 
-`sw-mcp.exe serve-http` serves the same tools over MCP's streamable HTTP, so an MCP client on another machine can use this
-SOLIDWORKS. It listens on port 8766 at `/mcp` (`--port`, `--bind` change that). Every request needs the header
-`Authorization: Bearer <key>`, where the key is the first line of `%LOCALAPPDATA%\sw-mcp\http.key` (or `SWMCP_HTTP_KEY`) and has
-at least 32 characters. A request with an `Origin` header (a browser page) is refused. The server keeps no session state, so a
-client survives its restart.
+`sw-mcp.exe serve-http` serves the same tools over MCP's streamable HTTP at `/mcp` on port 8766 (`--port`). Started on its own it
+listens on 127.0.0.1, this machine only; `--bind 0.0.0.0` (every network interface), `--bind` with an address of this machine,
+or the variable `SWMCP_HTTP_BIND` lets other machines in. Every request needs the header `Authorization: Bearer <key>`, where the
+key is the first line of `%LOCALAPPDATA%\sw-mcp\http.key` (or `SWMCP_HTTP_KEY`) and has at least 32 characters. The server checks
+the path, the key and the method from the request header before it reads any of the body, and answers at most 16 requests at
+once. A request with an `Origin` header (a browser page) is refused. The server keeps no session state, so a client survives its
+restart.
+
+The traffic is plain HTTP, without TLS: the key and everything the tools return cross the network as readable text. Use it on a
+network you trust, with the firewall rule below naming the client machines, or keep the server on 127.0.0.1 and reach it through
+a tunnel (SSH port forwarding or a VPN) that encrypts the traffic. Whoever has the key can do everything Security (below) lists.
 
 Set it up as the signed-in user, not elevated, after the install:
 
 ```powershell
-.\install-http.ps1
+.\install-http.ps1 [-Bind <address>] [-Port <n>] [-Allow <client addresses>]
 ```
 
-The script copies `start-http.ps1` next to `sw-mcp.exe`, makes the key if there is none (it never prints it), and puts
-`sw-mcp-http.vbs` in the Startup folder so the server starts hidden at each logon in the session SOLIDWORKS uses. It also starts the
-server. `start-http.ps1` restarts the server when a build puts a new `sw-mcp.exe` in place, and after a pause when it fails. Its log
-is `%LOCALAPPDATA%\sw-mcp\http-runner.log`. The firewall rule needs an elevated PowerShell; the script prints the command when
-the rule is missing:
+The script refuses to run in an elevated PowerShell. It copies `start-http.ps1` next to `sw-mcp.exe`, makes the key if there is
+none (it never prints it), and puts `sw-mcp-http.vbs` in the Startup folder so the server starts hidden at each logon in the
+session SOLIDWORKS uses. The launcher sets `SWMCP_HTTP_BIND` to `-Bind`: `0.0.0.0` by default, for clients on other machines, or
+`127.0.0.1` for clients that come through a tunnel. The script also starts the server, unless a runner is already active: that one
+keeps the settings it started with until you sign out and in, or stop it (below) and run the `.vbs` file. `start-http.ps1`
+restarts the server when a build puts a new `sw-mcp.exe` in place, and after a pause when it fails. Its log is
+`%LOCALAPPDATA%\sw-mcp\http-runner.log`. The firewall rule needs an elevated PowerShell; the script prints the command when the
+rule is missing (and none with a 127.0.0.1 bind):
 
 ```powershell
 New-NetFirewallRule -DisplayName "sw-mcp 8766" -Direction Inbound -Protocol TCP -LocalPort 8766 -RemoteAddress <client addresses> -Action Allow -Profile Any
@@ -140,20 +167,64 @@ New-NetFirewallRule -DisplayName "sw-mcp 8766" -Direction Inbound -Protocol TCP 
 printed rule keeps the placeholder and you fill it in. Never open the port to a whole network you do not control: the key is the
 only other protection, and the traffic is plain HTTP.
 
-A client reaches the server at `http://<Windows address>:8766/mcp`. Copy the key
-to each client into a file only its user can read (`~/.config/sw-mcp/http.key`, mode 600), then add the server to Claude Code
-there:
+A client reaches the server at `http://<Windows address>:8766/mcp`. Most MCP clients take an HTTP server as an entry in their
+configuration file, like this:
 
-```bash
-claude mcp add --transport http sw-mcp http://<Windows address>:8766/mcp --header "Authorization: Bearer $(cat ~/.config/sw-mcp/http.key)" -s user
+```json
+{
+  "mcpServers": {
+    "sw-mcp": {
+      "type": "http",
+      "url": "http://<Windows address>:8766/mcp",
+      "headers": { "Authorization": "Bearer <key>" }
+    }
+  }
+}
 ```
 
-Claude Code stores the header in its own configuration; a new key means running the command again.
+Put the key into that file with an editor, never on a command line: a command's arguments, a `$(cat key-file)` expansion
+included, are visible to every user of that machine in the process list while it runs. Keep the file readable by its user only
+(`chmod 600` on macOS and Linux). A client that expands environment variables in its configuration file can take
+`"Bearer ${SWMCP_HTTP_KEY}"` instead, with the variable set at login from a key file only that user can read. A new key means
+editing each client again.
+
+To stop the server and remove it, in a normal PowerShell as the same user (stop it while no call is running: a call that is
+running goes on inside SOLIDWORKS):
+
+```powershell
+# no start at the next logon
+Remove-Item (Join-Path ([Environment]::GetFolderPath('Startup')) 'sw-mcp-http.vbs')
+# the runner first (it would start the server again), then the server
+Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" | Where-Object { $_.CommandLine -like '*start-http.ps1*' } | ForEach-Object { Stop-Process -Id $_.ProcessId }
+Get-CimInstance Win32_Process -Filter "Name = 'sw-mcp.exe'" | Where-Object { $_.CommandLine -like '*serve-http*' } | ForEach-Object { Stop-Process -Id $_.ProcessId }
+```
+
+Then delete `%LOCALAPPDATA%\sw-mcp\http.key` and `start-http.ps1` in the install folder, and remove the firewall rule from an
+elevated PowerShell with `Remove-NetFirewallRule -DisplayName "sw-mcp 8766"`. To restart the server with new settings instead,
+stop the two processes and run `install-http.ps1` again with them: it writes the launcher anew and starts it.
 
 One client drives SOLIDWORKS at a time. Every sw-mcp process on the Windows machine, stdio and HTTP alike, holds the lock
 `Local\sw-mcp-driver` while a tool runs. A second client gets `BUSY` with the holder's process, client and tool, and nothing
 runs. `sw_status`, `sw_dialog`, `sw_guide` and `sw_api_docs` never wait for the lock. A call that outlives its time limit keeps
 the lock until its job in SOLIDWORKS ends.
+
+## Security
+
+sw-mcp hands its MCP client the SOLIDWORKS session and the Windows account it runs in. There is no sandbox.
+
+- `sw_exec` compiles and runs any C# the client sends, inside SOLIDWORKS when the in-process host is loaded and in `sw-mcp.exe`
+  otherwise, with every right of the signed-in Windows user. A script can read, change and delete any file that user can, start
+  programs and reach the network. Its refusals (a sketch opened without the host, threads and exits inside SOLIDWORKS) keep
+  SOLIDWORKS from crashing; they do not protect the machine.
+- The guards for the user's own files (files opened read-only, `user_file_ok`, no overwrite of a file this server did not write)
+  and the other refusals keep a careful client from mistakes. They do not stop a client that means harm, or one that follows
+  instructions hidden in a document, a web page or a part's properties: a script can do what the guards refuse.
+  `locked_flags` (Host settings, below) makes this host refuse the override flags themselves; it does not limit what a script
+  does.
+- Over HTTP, whoever has the key has all of this. Keep the key as you would that Windows account's password, open the port only
+  to the machines that need it, and keep in mind that the traffic is plain HTTP (Network access, above).
+
+Connect only clients you would let use that Windows account.
 
 ## Host settings: project folder and work folder
 
@@ -166,6 +237,8 @@ the file overrides the default. With no file at all, every setting has a working
 | `project_root` | `SWMCP_PROJECT_ROOT` | `Documents\sw-mcp-projects`, created on first use | the project folder: where `sw_session deliver` puts finished parts and assemblies, one folder per project, and where exports beside a delivered part and `sw_render` `save_to` outside the work folder go |
 | `work_dir` | `SWMCP_WORK_DIR` | `%USERPROFILE%\sw-mcp-work` | scratch parts, checkpoints (`<work_dir>\checkpoints`), render PNG files (`<work_dir>\renders`), and the folder where `sw_export` may replace files it did not write |
 | `vendor_root` | `SWMCP_VENDOR_ROOT` | `<work_dir>\vendor-library` | the vendor library folder: purchased parts' CAD files by part number, read and inserted, never written (`sw_guide vendor-parts`) |
+| `write_roots` | none | empty: `sw_export` and `sw_session save_as` may create files in any existing folder | when set, the only other folders `sw_export` and `sw_session save_as` write to, besides the work folder, the project folder and the vendor converted folder |
+| `locked_flags` | none | empty: the flags work as the tools describe | the client flags this host refuses: any of `user_file_ok`, `allow_out_of_process_sketch` and `discard_user_changes`, or `"all"`. A call that sets a listed flag true is refused before anything runs, so no client can pass the guards for the user's files, the out-of-process sketch refusal or the restore refusal with them |
 
 A file that names the host and keeps projects in a folder of the user's choosing:
 
@@ -178,6 +251,12 @@ A file that names the host and keeps projects in a folder of the user's choosing
 ```
 
 - Values may hold `%VARIABLE%`s, and the server expands them.
+- `locked_flags` is a list, such as `"locked_flags": ["user_file_ok", "discard_user_changes"]`, and is read from the file only:
+  there is no variable for it, so whoever starts the server cannot loosen it. Unset, every call behaves as before. `sw_status` and
+  `sw-mcp.exe config` name the locked flags. It locks the flags, not what an `sw_exec` script does (Security).
+- `write_roots` is a list of full paths, such as `"write_roots": ["D:\\CAD out"]`, read from the file only. Set it to keep exports
+  and saved copies out of the rest of the disk; leave it unset to let them go to any folder that exists. It does not limit what
+  an `sw_exec` script does (Security).
 - An unknown key or a file that cannot be read stops the server at start, and the message names the file.
 - `sw-mcp.exe config` prints the values in use and where each came from. `sw_status` prints the same line first. It marks the
   default project folder `(default)`, and says when the project folder does not exist yet.
@@ -198,7 +277,7 @@ With no arguments, `sw-mcp.exe` runs as the stdio server. The same file provides
 
 | Command | What it prints |
 |---|---|
-| `sw-mcp.exe serve-http [--port n] [--bind address]` | runs the HTTP server (Network access); exit code 3 when a new `sw-mcp.exe` replaced it, 4 when the key is missing or short, 5 when the port is taken |
+| `sw-mcp.exe serve-http [--port n] [--bind address]` | runs the HTTP server (Network access), on 127.0.0.1 unless `--bind` or `SWMCP_HTTP_BIND` gives another address; exit code 2 for a bad argument or `SWMCP_HTTP_BIND`, 3 when a new `sw-mcp.exe` replaced it, 4 when the key is missing or short, 5 when the port is taken |
 | `sw-mcp.exe config` | the host, project folder and work folder and where each came from (exit code 2 when `sw-mcp.json` is bad) |
 | `sw-mcp.exe tools` | every tool with its description |
 | `sw-mcp.exe call <tool> [args.json]` | one tool call, with its arguments from a JSON file or JSON text (images go to `%LOCALAPPDATA%\sw-mcp`) |
@@ -265,7 +344,7 @@ file parses. The script is plain Python, runs on the Mac and never imports a tes
 - `docs/DESIGN.md` holds the design: the ground rules (section 2), the design decisions (section 4), the feature definitions
   (section 7) and the status of each phase (section 9).
 - `docs/PROBES.md` records what each probe found on one SOLIDWORKS install. Read it before calling an API the library does not use yet.
-- `docs/api-reference-sketch-params.txt` lists exact signatures for sketches, relations, dimensions, equations and the feature calls.
+- `sw_api_docs` gives exact signatures and enum values for any SOLIDWORKS API member, read from the SOLIDWORKS installed on that machine.
 
 ## Licence
 

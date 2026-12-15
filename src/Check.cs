@@ -44,7 +44,11 @@ namespace SwMcp
                 "after a first line with the component and mate counts, and ends with the same HEALTH line; feature then keeps findings whose subject contains the text. The parts' own rules run on each part: open it and run health there. " +
                 "flex: sets each parameter to the ends of a range (given, or x0.8/x1.25 lengths, +-10 % angles, +-1 counts), rebuilding after each, reports what breaks and puts the part back; parts this server created only. " +
                 "parameters: the names to flex (default every plain parameter that drives something; expressions are skipped and listed); ranges: name -> [low, high] in the parameter unit; max_cases: default 40. " +
-                "It reports FLEX: n of m cases rebuild cleanly. " +
+                "It reports FLEX: n of m cases rebuild cleanly. A case also fails when a feature no longer makes any face, a sketch gains dangling relations, or (in a part with a mirror) " +
+                "the part is no longer symmetric about a standard plane it was symmetric about. " +
+                "suppress: the robustness test: each detail feature (not the core: Ft.Core names it, else the first body feature and shells), fillet, chamfer and pattern is suppressed alone " +
+                "from the start state, the part rebuilt and put back; a feature that takes another with it (other than its own fillets), leaves a rebuild error, or (a fillet or chamfer) " +
+                "has a child that is not a fillet or chamfer FAILS. Parts this server created only; checkpoint first. It ends with SUPPRESS: all n clean or SUPPRESS: n of m ... . " +
                 "compare: the active part's solid body against a STEP file, a boolean difference both ways on temporary bodies (the part is left as it was and the imported document is closed); " +
                 "MATCH when each way is at most tolerance mm3 (default 0.01). path: full path of a .step or .stp file; transform: 16 numbers, a 4x4 matrix row by row with the translation in mm as the 4th, 8th and 12th numbers, " +
                 "applied to the STEP bodies (default identity); body: only STEP bodies whose name contains this text. Needs the in-process host (sw_session load_host). " +
@@ -63,7 +67,7 @@ namespace SwMcp
                 "die_v (V opening, in), rating_t (tons) and rating_len (in) give the die and the brake; without them it prints tooling unknown. The part is flattened, read and folded again. " +
                 "timeout_s defaults: health 120, flex 300, compare " + (CompareTimeoutMs / 1000) + ", interference " + (InterfereTimeoutMs / 1000) + ", clearance " + (CheckClearanceTimeoutMs / 1000) + ", bends 120.";
             t.SchemaJson = Q("{'type':'object','properties':{" +
-                "'action':{'type':'string','enum':['health','flex','compare','interference','clearance','bends'],'description':'which check to run'}," +
+                "'action':{'type':'string','enum':['health','flex','suppress','compare','interference','clearance','bends'],'description':'which check to run'}," +
                 "'feature':{'type':'string','description':'health: only findings on sketches, features and dimensions whose name contains this text'}," +
                 "'verbose':{'type':'boolean','description':'health: also list what was checked'}," +
                 "'parameters':{'type':'array','items':{'type':'string'},'description':'flex: parameter names (default: every plain parameter that drives something)'}," +
@@ -82,11 +86,11 @@ namespace SwMcp
             {
                 if (a == null) a = new Dictionary<string, object>();
                 string action = A.S(a, "action", "").Trim().ToLowerInvariant();
-                if (action != "health" && action != "flex" && action != "compare" && action != "interference" && action != "clearance" && action != "bends")
-                    return ToolResult.Error("sw_check needs action: health, flex, compare, interference or bends" + (action == "" ? "" : ", not '" + A.S(a, "action", "") + "'") + ". Nothing was done. An assembly also takes clearance.");
+                if (action != "health" && action != "flex" && action != "suppress" && action != "compare" && action != "interference" && action != "clearance" && action != "bends")
+                    return ToolResult.Error("sw_check needs action: health, flex, suppress, compare, interference or bends" + (action == "" ? "" : ", not '" + A.S(a, "action", "") + "'") + ". Nothing was done. An assembly also takes clearance.");
                 string misplaced = CheckMisplacedArgs(a, action); if (misplaced != null) return ToolResult.Error(misplaced);
                 bool guarded = action != "compare" && action != "interference";
-                int def = action == "flex" ? CheckFlexTimeoutMs : action == "compare" ? CompareTimeoutMs : action == "interference" ? InterfereTimeoutMs : action == "clearance" ? CheckClearanceTimeoutMs : CheckHealthTimeoutMs;
+                int def = action == "flex" || action == "suppress" ? CheckFlexTimeoutMs : action == "compare" ? CompareTimeoutMs : action == "interference" ? InterfereTimeoutMs : action == "clearance" ? CheckClearanceTimeoutMs : CheckHealthTimeoutMs;
                 return (ToolResult)Sw.Run("sw_check", TimeoutMs(a, def), delegate { return guarded ? Fast("sw_check " + action, delegate { return CheckAction(a, action); }) : CheckAction(a, action); });
             };
             l.Add(t);
@@ -98,12 +102,13 @@ namespace SwMcp
             {
                 case "health": return CheckHealth(a);
                 case "flex": return CheckFlex(a);
+                case "suppress": return CheckSuppress(a);
                 case "compare": return CheckCompare(a);
                 case "interference": return CheckInterfere(a);
                 case "clearance": return CheckClearance(a);
                 case "bends": return CheckBends(a);
             }
-            return ToolResult.Error("sw_check needs action: health, flex, compare, interference, clearance or bends. Nothing was done.");
+            return ToolResult.Error("sw_check needs action: health, flex, suppress, compare, interference, clearance or bends. Nothing was done.");
         }
 
         // N5: the press-brake check (the library's Sm.Brake)
@@ -122,8 +127,8 @@ namespace SwMcp
         static string CheckMisplacedArgs(Dictionary<string, object> a, string action)
         {
             List<string> bad = new List<string>();
-            string[] names = { "health", "flex", "compare", "interference", "clearance", "bends" };
-            string[][] lists = { CheckHealthArgs, CheckFlexArgs, CheckCompareArgs, CheckInterfereArgs, CheckClearanceArgs, CheckBendsArgs };
+            string[] names = { "health", "flex", "suppress", "compare", "interference", "clearance", "bends" };
+            string[][] lists = { CheckHealthArgs, CheckFlexArgs, new string[0], CheckCompareArgs, CheckInterfereArgs, CheckClearanceArgs, CheckBendsArgs };
             foreach (string k in a.Keys)
             {
                 List<string> owners = new List<string>();

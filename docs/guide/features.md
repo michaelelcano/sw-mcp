@@ -27,7 +27,10 @@ name. Planes and axes print where they lie.
      Feature 'Bracket' [Extrusion] from 'L profile': mid plane 50 mm on both sides of the sketch plane, depth@Bracket = "width";
      volume 0 -> 19200 mm3.
 
-2. End conditions. Pick the one that says the intent (R15).
+2. End conditions. Pick the one that says the intent (R15): Through All for anything that must go through; Up To Surface or Offset
+   From Surface when the end is flush with, or a set distance from, a core face, so it follows the face; Mid Plane for a symmetric
+   boss; Blind only for a depth of its own. Avoid Up To Next: it follows whatever face happens to come next. Health R33 notes a
+   Blind depth that equals the distance to a face.
    The end conditions: Ft.Blind(depth), Ft.MidPlane(depth), Ft.ThroughAll() and Ft.ThroughAllBoth() (cuts only).
    Ft.UpToNext() runs to the next face that covers the whole profile, and the material must lie ahead or else you must pass
    reverse: true.
@@ -94,6 +97,12 @@ name. Planes and axes print where they lie.
    Ft.Unsuppress(name) print the volume change.
 
 10. Order and folders.
+   The order a part is built in (sw_guide modeling-rules step 15): reference geometry; the core (base, main bosses, shell; a fillet
+   that must keep an even wall goes before the shell, as the stated exception, and is named in Ft.Core so R30 and sw_check
+   suppress treat it as core); details, each tied to the core only; draft;
+   patterns and mirrors; fillets and chamfers last, largest first, with nothing built on them (R30, R31). Ft.Core("Base", "Shell")
+   names the core when it is more than the first body feature and the shells. sw_check suppress tests the order: each detail is
+   suppressed in turn, and one that takes another feature with it is tied where it should not be.
    - Ft.RollTo("End chamfer", delegate { ... }) rolls back to above the feature, runs the block there so new features go in before
      it, and rolls to the end again even when the block fails. Ft.RollTo(name) alone and Ft.RollToEnd() move the bar, and sw_exec
      moves a bar left up back to the end after the script and says ROLLED TO THE END.

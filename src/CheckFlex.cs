@@ -135,6 +135,7 @@ namespace SwMcp
             Stopwatch clock = Stopwatch.StartNew();
             doc.EditRebuild3();
             Snap s0 = Measure.Take(doc);
+            flexSt0 = FlexStructOf(doc);   // Phase 12 MR7: faces per feature, dangling relations, symmetry
             List<string> eq0 = s0.Equations;
             if (eq0 == null) return ToolResult.Error("Could not read the equation table of " + title + ", so a flex could not be put back. Nothing was changed.");
             double tol = Math.Max(0.02, 2.5e-6 * Math.Abs(s0.Volume));
@@ -291,6 +292,13 @@ namespace SwMcp
                 else c.Info.Add("volume " + Measure.N(s.Volume) + " mm3 (" + (dv >= 0 ? "+" : "") + Measure.N(dv) + ")");
                 c.Info.Add(s.Faces == s0.Faces ? "faces " + s.Faces : "faces " + s0.Faces + " -> " + s.Faces);
                 c.Info.AddRange(warnings);
+                FlexStruct st = FlexStructOf(doc);
+                if (flexSt0 != null)
+                {
+                    foreach (string k in st.Empty) if (!flexSt0.Empty.Contains(k)) c.Why.Add("feature " + k + " no longer makes any face (it misses the part, or another feature swallowed it)");
+                    if (st.Dangling > flexSt0.Dangling) c.Why.Add("dangling relations " + flexSt0.Dangling + " -> " + st.Dangling + " (" + string.Join(", ", st.DanglingIn.ToArray()) + ")");
+                    foreach (string p in flexSt0.Sym) if (!st.Sym.Contains(p)) { if (flexSt0.HasMirror) c.Why.Add("no longer symmetric about the " + p); else c.Info.Add("no longer symmetric about the " + p); }
+                }
             }
 
             string back = RestoreEquations(doc, eq0);
@@ -381,6 +389,40 @@ namespace SwMcp
 
         // How a state differs from the start: volume beyond the tolerance, solid bodies, faces, box (1 um), equations (spacing ignored,
         // Measure.EqKey), new rebuild problems and sketches newly not fully defined. Empty when it is the start again.
+        // Phase 12 MR7: what flex also checks in each case (research report, "flex and suppress tests").
+        class FlexStruct { public HashSet<string> Empty = new HashSet<string>(StringComparer.OrdinalIgnoreCase); public int Dangling; public List<string> DanglingIn = new List<string>(); public List<string> Sym = new List<string>(); public bool HasMirror; }
+        static FlexStruct flexSt0;
+        static FlexStruct FlexStructOf(IModelDoc2 doc)
+        {
+            FlexStruct r = new FlexStruct();
+            try
+            {
+                IFeature f = doc.FirstFeature() as IFeature;
+                while (f != null)
+                {
+                    string t = "", n = "?"; bool sup = false; try { t = f.GetTypeName2(); n = f.Name; sup = f.IsSuppressed(); } catch { }
+                    if (!sup)
+                    {
+                        if (t.StartsWith("Mirror", StringComparison.Ordinal)) r.HasMirror = true;
+                        if (SuppressSolidTypes.Contains(t)) { int fc = -1; try { fc = f.GetFaceCount(); } catch { } if (fc == 0) r.Empty.Add(n); }
+                        if (t == "ProfileFeature" || t == "3DProfileFeature")
+                        {
+                            try { ISketch sk = f.GetSpecificFeature2() as ISketch; object[] dg = sk == null ? null : sk.RelationManager.GetRelations(1) as object[]; int k = dg == null ? 0 : dg.Length; if (k > 0) { r.Dangling += k; r.DanglingIn.Add(n + " " + k); } } catch { }
+                        }
+                    }
+                    f = f.GetNextFeature() as IFeature;
+                }
+                IMassProperty mp = doc.Extension.CreateMassProperty() as IMassProperty;
+                double[] c = mp == null ? null : mp.CenterOfMass as double[];
+                double[] box = ((IPartDoc)doc).GetPartBox(true) as double[];
+                string[] names = { "Right Plane (x = 0)", "Top Plane (y = 0)", "Front Plane (z = 0)" };
+                if (c != null && box != null && box.Length >= 6)
+                    for (int i = 0; i < 3; i++) if (Math.Abs(c[i]) < 1e-6 && Math.Abs(box[i] + box[i + 3]) < 1e-6) r.Sym.Add(names[i]);
+            }
+            catch { }
+            return r;
+        }
+
         static List<string> FlexDiff(Snap b, Snap s, double tol)
         {
             List<string> d = new List<string>();

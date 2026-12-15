@@ -33,7 +33,7 @@ static string PPrefs() {
   return "doc 16 = " + PS(() => doc.Extension.GetUserPreferenceString(16, 0)) + ", doc 134 = " + PS(() => doc.Extension.GetUserPreferenceString(134, 0)) +
     ", app 16 = " + PS(() => app.GetUserPreferenceStringValue(16)) + ", app 134 = " + PS(() => app.GetUserPreferenceStringValue(134)) + ", document changed " + doc.GetSaveFlag();
 }
-static string POut() { string d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "sw-mcp-work", "probes"); Directory.CreateDirectory(d); return d; }
+static string POut() { string d = @"WORKDIR"; Directory.CreateDirectory(d); return d; }
 static string PStl(string path) {
   long size = new FileInfo(path).Length; uint n = 0;
   using (FileStream fs = File.OpenRead(path)) { byte[] h = new byte[84]; if (fs.Read(h, 0, 84) == 84) n = BitConverter.ToUInt32(h, 80); }
@@ -73,6 +73,7 @@ static string PExp(string tag, string ext) {
 }
 static void PEnum(Type t, string part) { foreach (string nm in Enum.GetNames(t)) if (nm.IndexOf(part, StringComparison.OrdinalIgnoreCase) >= 0) print("  " + t.Name + "." + nm + " = " + Convert.ToInt32(Enum.Parse(t, nm))); }
 '''
+MEMBERS = MEMBERS.replace("WORKDIR", WORK.replace('"', '""'))  # the configured work_dir\probes (common.WORK), not a fixed folder under the profile
 
 # 1. Part.Start through the library, then the raw API: the transform convention and the selection marks.
 CS = r"""

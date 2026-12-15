@@ -20,8 +20,8 @@ made; if the script has activated another document, they refuse and change nothi
    - While the name is set, SOLIDWORKS' option "Allow component files to be renamed from FeatureManager tree" is held off and put
      back after, so the part's file keeps its name. If the component's file path changes anyway, the component is taken out again
      and the script stops. If SOLIDWORKS does not take out a component that could not be named or fixed, the message says so.
-   - The first component of an empty assembly goes at the origin and is fixed there, its planes on the assembly's (M25):
-       Component 'Base plate': plate.SLDPRT, the first in the assembly, so it is fixed at the origin with its planes on the assembly's (M25).
+   - The first component of an empty assembly goes at the origin and is fixed there, its planes on the assembly's:
+       Component 'Base plate': plate.SLDPRT, the first in the assembly, so it is fixed at the origin with its planes on the assembly's.
      It takes no (x, y, z). Every other component floats where it was put until mates place it:
        Component 'Pin': pin.SLDPRT at (0, 30, 0) mm, floating: mate it until it is fully placed (Asm.Close checks).
    - A part the user made may be inserted: the assembly only refers to it, and nothing writes to it (Asm.LinkAll refuses it by
@@ -36,9 +36,14 @@ made; if the script has activated another document, they refuse and change nothi
    "Pin side") (sw_guide pick), save the part, then pin.Face("Pin side") in the assembly. A face found by position or picked by
    hand can be remade by a rebuild of the part, and the mate then loses it; such an entity is still accepted, with an R28 NOTE on
    the mate at Close and in sw_check health. A plain string names an assembly plane: "Front Plane" is Asm.Plane("Front Plane").
-   An axis comes from the part (Ft.Axis there). The Origin and named faces go through calls not yet confirmed by a probe (P78); if
-   one fails, mate the part's planes instead. pin.Origin takes only the origin's sketch point: when SOLIDWORKS gives anything else
-   for it, the call fails and says to mate the planes.
+   Never a face, edge or vertex of a fillet, chamfer or pattern copy (R34): a change to its radius or count removes or remakes it,
+   and the mate breaks. Asm refuses one by name of the feature that made it, and sw_check health reports one made by hand as
+   ERROR A4. Mate to the component's planes, origin, axes or core faces. Stability order for mate targets, most stable first:
+   component planes and origin, axes, core faces; never a detail's face when a plane says the same thing.
+   An axis comes from the part (Ft.Axis there). The Origin and named faces are taken into the assembly with
+   IComponent2.GetCorresponding, which PROBES P78 confirmed on this install for a named face and for the Origin feature's sketch
+   point; if one fails on another install, the call says so: mate the part's planes instead. pin.Origin takes only the origin's
+   sketch point: when SOLIDWORKS gives anything else for it, the call fails and says to mate the planes.
 
 3. The mates. Each takes a purpose name first, refused if taken, and rebuilds at once.
      Asm.Coincident("Pin on plate centre X", pin.Plane("Right Plane"), plate.Plane("Right Plane"));
@@ -47,10 +52,26 @@ made; if the script has activated another document, they refuse and change nothi
      Asm.Distance("Pin lift", pin.Plane("Top Plane"), plate.Plane("Top Plane"), 2, "lift");     mm; param optional; flip: true
      Asm.Angle("Lid open", lid.Plane("Front Plane"), box.Plane("Top Plane"), 30, "lid_angle");  degrees
      Asm.Parallel("Pin square", pin.Plane("Front Plane"), plate.Plane("Front Plane"));        holds turning only
+     Asm.Perpendicular("Arm square", arm.Plane("Front Plane"), base.Plane("Top Plane"));      holds one turn only
+     Asm.Tangent("Roller on rail", roller.Face("Roller side"), rail.Face("Rail top"));        a cylinder on a face; flip: true
+     Asm.Concentric("Knob on shaft", knob.Face("Bore"), shaft.Face("Shaft side"), lockRotation: true);  also holds the turn
+     Asm.Width("Key in slot", body.Face("Slot left"), body.Face("Slot right"), key.Face("Key left"), key.Face("Key right"));
+                                                                   the key centred between the slot's faces, one mate
+     Asm.ProfileCenter("Cap on boss", cap.Face("Cap seat"), boss.Face("Boss top"));            face to face, outlines centred;
+                                                                   offset: mm, lockRotation, flip: true for facing the same way
+     Asm.Symmetric("Jaws even", jawA.Face("Jaw face"), jawB.Face("Jaw face"), body.Plane("Right Plane"));  faces, edges or points
+     Asm.DistanceLimit("Drawer travel", drawer.Plane("Front Plane"), cabinet.Plane("Front Plane"), 0, 0, 400);  mm, min, max
+     Asm.AngleLimit("Lid stop", lid.Plane("Top Plane"), box.Plane("Top Plane"), 30, 0, 110);   deg, min, max
      Asm.Lock("Nut on bolt", nut, bolt);                                                       two components, as they are now
      Asm.DeleteMate("Pin lift");                                                               with its parameter link
    - Coincident and Distance are confirmed (PROBES P71). Concentric, Angle, Parallel and Lock are set through their typed mate
-     data, with the members the installed interop has; P78 checks that SOLIDWORKS makes them.
+     data, which PROBES P78 confirmed: CreateMateData gives the typed data, its members take their values, and each mate made reads
+     back as a mate with both ends (an angle mate's value reads in radians). Width, ProfileCenter, Symmetric,
+     Tangent, Perpendicular, Concentric with lockRotation and the two limits are confirmed by PROBES P99 and test t37.
+   - Mate by intent, as a sketch is related by intent: "centred in the slot" is Width, not two distances kept equal; "sits
+     centred on the boss" is ProfileCenter; "mirror images" is Symmetric; "must not spin" is lockRotation; "slides between stops"
+     is a limit, which holds no freedom (the component still moves within the range) and prints its range.
+   - Symmetric with two component planes is refused: SOLIDWORKS makes no symmetric mate from them (P99); give the faces.
    - DeleteMate refuses a mate whose value another equation uses ("gap" = "D1@Pin lift" - 1), naming that equation: a deleted
      mate's dimension left in an equation breaks the equation table (PROBES P8). Change or delete the equation first.
    - Each mate prints its kind, value, parameter, the two entities, and then where each floating component it touches stands:
@@ -126,8 +147,13 @@ made; if the script has activated another document, they refuse and change nothi
      sw_check {"action": "clearance", "min_mm": 0.3}        every pair closer than 0.3 mm
    Run them after Close: mates place parts, they do not stop one passing through another. sw_guide checks has the details.
 
-9. Save and deliver. sw_session save_as (or save) writes the assembly file only; its parts keep their own files and are saved on
-   their own. sw_session {"action": "deliver", "path": "{projects}<project>\\"} copies the assembly with the parts this server made into
+9. Save and deliver. sw_session save on an assembly first saves every part it uses that this server made and that has unsaved
+   changes (a link or a value changed through the assembly is otherwise in memory only), then the assembly; the reply names them.
+   SOLIDWORKS refuses to save a part whose equations changed while an assembly that uses it is open (PROBES P93): those parts are
+   saved with the assembly closed, and the assembly is opened again with its component names put back; a part still not saved is
+   named and left open with its changes. A part the user made that has unsaved changes stops the save (save writes no user file
+   without user_file_ok, given only when the user asked). sw_session save_as writes the assembly file only (copy true leaves the
+   open document as it is); its parts keep their own files and are saved on their own. sw_session {"action": "deliver", "path": "{projects}<project>\\"} copies the assembly with the parts this server made into
    that project's folder inside the project folder by Pack and Go, saving the server's parts that changed first (the links LinkAll made), and
    opens the delivered copy read-only to check every component found its file. It refuses an assembly that uses a file the user
    made, naming it. Delivering again into the same folder needs overwrite true, and is refused for any file there that changed

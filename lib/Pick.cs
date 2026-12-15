@@ -314,7 +314,8 @@ namespace SwLib
         public static void Name(object entity, string name)
         {
             if (string.IsNullOrEmpty(name)) Ctx.Fail("an entity name is needed");
-            if (!Part().SetEntityName(entity, name)) Ctx.Fail("SOLIDWORKS did not name the " + Describe(entity) + " '" + name + "' (the name may be in use)");
+            IPartDoc pd = Ctx.WriteModel("Pick.Name") as IPartDoc; if (pd == null) Ctx.Fail("Pick works on parts");
+            if (!pd.SetEntityName(entity, name)) Ctx.Fail("SOLIDWORKS did not name the " + Describe(entity) + " '" + name + "' (the name may be in use)");
         }
 
         public static object Named(string name)

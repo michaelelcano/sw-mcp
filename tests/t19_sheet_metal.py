@@ -31,6 +31,13 @@ DXF = ntpath.join(work("tests"), "t19_plate.dxf")
 DXF_IN = ntpath.join(work("tests"), "t19_plate_in.dxf")
 TOOL_DXF = ntpath.join(work("tests"), "t19_plate_tool.dxf")
 TOOL_CSV = ntpath.join(work("tests"), "t19_plate_tool_bends.csv")
+# Sm.BendsCsv and Sm.FlatDxf write over a file only when created.txt lists it (audit 2026-12-14, B7); a copy left by a run from
+# before that check is not listed, so this test's own script outputs are removed first (Windows only, as host makes folders).
+if host.WINDOWS:
+    import os
+    for _old in (CSV, DXF, DXF_IN):
+        if os.path.exists(_old):
+            os.remove(_old)
 DELIVERED = PROJECTS + r"projects\_sw-mcp-tests\t19\t19_plate.SLDPRT"
 PLASMA_DIR = PROJECTS + r"projects\_sw-mcp-tests\t19\plasma"
 
@@ -198,11 +205,11 @@ s.Close();
 Ft.BaseFlange("Channel", "Channel profile", depth: Ft.MidPlane("chan_len"));
 """
 
-PLACEHOLDERS = r"thickness 6\.35 mm = sm_t, bend radius 6\.35 mm = sm_r \(placeholder, M10\), K 0\.44 = sm_k \(placeholder, M10\)"
+PLACEHOLDERS = r"thickness 6\.35 mm = sm_t, bend radius 6\.35 mm = sm_r \(placeholder\), K 0\.44 = sm_k \(placeholder\)"
 
 
 def bend_line(name, angle, t, edge_pair, direction=r"(?:up|down)"):
-    return (r"Bend \d+ '%s'[^\n]*: %s deg %s, inside r %s mm \(placeholder, M10\), K 0\.44 \(placeholder, M10\): BA %s mm, BD %s mm; "
+    return (r"Bend \d+ '%s'[^\n]*: %s deg %s, inside r %s mm \(placeholder\), K 0\.44 \(placeholder\): BA %s mm, BD %s mm; "
             r"bend line %s mm; to the outer edges %s" % (re.escape(name), n4(angle), direction, re.escape(n4(t)), re.escape(n4(ba(angle, t))),
                                                          re.escape(n4(bd(angle, t))), near(120), edges(*edge_pair)))
 
@@ -290,7 +297,7 @@ STEPS = [
     # N5: the brake check; tooling unknown without a die, t19's test die (V 2 in, 25 t over 48 in), then a die small enough to go over
     ("sw_check", {"action": "bends"}),
     ("expect_error", False),
-    ("expect", "BRAKE: tooling unknown (M11)"),
+    ("expect", "BRAKE: tooling unknown: pass die_v"),
     ("sw_check", {"action": "bends", "die_v": 2, "rating_t": 25, "rating_len": 48}),
     ("expect_error", False),
     ("expect", "17.9688 t/ft by the rule of thumb 575 t^2 / V"),

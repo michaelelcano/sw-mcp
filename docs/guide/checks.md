@@ -1,4 +1,4 @@
-sw_guide checks: sw_check health, flex, compare, interference and bends, the Expect calls in scripts, and when to run which
+sw_guide checks: sw_check health, flex, suppress, compare, interference and bends, the Expect calls in scripts, and when to run which
 
 The rules themselves are in sw_guide modeling-rules, and section 5 of sw_guide iterate says when to run a check during edits.
 
@@ -10,6 +10,18 @@ The rules themselves are in sw_guide modeling-rules, and section 5 of sw_guide i
    dangling or broken relations (R3). It also reports a reference to another document (R5), a dimension named auto_N (R17),
    rebuild errors, and an equation that names something that no longer exists.
    NOTE reports waived R1 or R2, rules R4, R6, R7, R9, R10, R14, R19, R20, R22 and R23, and rebuild warnings.
+   What each sketch and feature is tied to (Phase 12; sw_guide modeling-rules R30 to R33):
+   - ERROR R30: a sketch or feature built on a fillet, chamfer or pattern or mirror copy (read from IFeature.GetParents: a sketch on
+     its face, a relation or dimension to its edges, an end condition to its face). Fillets on fillets and copies of copies are
+     not flagged.
+   - NOTE R31: a detail tied to another detail. The core is the first body feature and every shell, or what Ft.Core names.
+   - NOTE R32: a sketch point exactly on a vertex or straight edge of an earlier feature with no relation tying it (or a line it
+     ends) to the model, held there by dimensions or by nothing. A side that runs along a model edge from a tied end counts as tied
+     (the far corners of a rectangle tied by one corner), and so does a line Collinear with it.
+   - NOTE R33: a Blind depth equal to the distance from the sketch plane to a face of an earlier feature.
+   R32 and R33 look at the core's geometry only, the one geometry a detail may tie to (R30, R31): two details that agree through
+   shared parameters, each placed from the core, are what R31 asks for.
+   On an assembly, ERROR A4 is a mate that takes a face, edge or vertex of a fillet, chamfer or pattern copy (R34).
    INFO reports driven dimensions (R12), references to the same part (R5), suppressed features, rough sketches (R24), reference
    bodies (R25), a body count other than 1, and more than one configuration. Hole Wizard's own sketches read "INFO wizard sketch
    '<name>'". SOLIDWORKS makes and sizes them from the hole spec, so the sketch rules do not apply.
@@ -23,8 +35,10 @@ The rules themselves are in sw_guide modeling-rules, and section 5 of sw_guide i
 
 2. sw_check {"action": "flex"} tests whether the part survives its parameters changing.
    - The check moves each parameter to the ends of a range, one case at a time and always from the start state, and rebuilds the
-     part. A case breaks on new rebuild errors, a sketch that is no longer fully defined, or a change in the number of solid
-     bodies, and the check reports face count and volume.
+     part. A case breaks on new rebuild errors, a sketch that is no longer fully defined, a change in the number of solid
+     bodies, a feature that no longer makes any face (it misses the part or another feature swallowed it), more dangling
+     relations than at the start, or, in a part with a mirror, the loss of symmetry about a standard plane the part was
+     symmetric about (centre of mass and bounding box). The check reports face count and volume.
    - After every case, the check puts every equation back, rebuilds the part and compares it with the start state, and at the end
      it confirms the volume within max(0.02, 2.5e-6 x V). If the part does not return to its start state, the check reports "FLEX:
      THE PART WAS NOT PUT BACK AS IT WAS".
@@ -101,10 +115,23 @@ The rules themselves are in sw_guide modeling-rules, and section 5 of sw_guide i
    prints, among others, "EXPECT ok: box 60 x 40 x 50 mm, from (0, 0, -25) to (60, 40, 25)", and Expect.Holes(6, 0) prints "EXPECT
    ok: 0 holes of 6 mm; 1 partial cylinder (fillets, slot ends) left out".
 
+2b. sw_check {"action": "suppress"} tests whether the details are tied to the core and not to each other (the robustness test
+   of the research, Phase 12).
+   - Each detail feature (not the core), fillet, chamfer and pattern is suppressed alone from the start state, the part rebuilt,
+     and the feature unsuppressed again. SOLIDWORKS suppresses whatever depends on a feature with it, so a feature that takes
+     another with it is tied where it should not be: "FAIL Lug [ICE]: 'Knob' [ICE] went with it (it depends on Lug)". Its own
+     sketch, its own fillets and chamfers and its pattern or mirror copies are expected to go with it and are listed in brackets.
+   - A fillet or chamfer with a child that is not a fillet or chamfer FAILS: nothing is built on it (R30).
+   - New rebuild errors fail the feature, and so does a part that falls apart into more solid bodies without it (another
+     feature was attached only through it, as a rail hanging off a seat: make the two one feature). After each one the part is compared with the start state; one that does not come back
+     stops the check and names the checkpoint taken first.
+   - It ends with "SUPPRESS: all n clean" or "SUPPRESS: n of m take other features with them or fail", and the call is an error
+     when anything failed. Parts this server created only.
+
 7. When to run which.
    - In a build script, put Expect calls after the features with numbers worked out beforehand, so a wrong pick or a feature that
      went the wrong way fails the script and nothing of it stays.
-   - After the first build, run sw_check flex and then health (sw_guide modeling-rules, step 14). After later changes, follow
+   - After the first build, run sw_check flex, suppress and then health (sw_guide modeling-rules, step 14). After later changes, follow
      sw_guide iterate.
    - Run compare when the part rebuilds a shape that exists as a STEP file (another CAD system's model of the same part).
    - Run interference when parts of one product are built apart: a lid on its box, a bracket on the part it bolts to.

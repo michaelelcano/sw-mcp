@@ -355,7 +355,7 @@ namespace SwLib
         public static IFeature AddBody(string name, IBody2 b)
         {
             RequireHost("Bodies.AddBody");
-            IModelDoc2 doc = Ctx.Model(); IPartDoc part = Part(doc); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "body feature");
+            IModelDoc2 doc = Ctx.WriteModel("Bodies.AddBody"); IPartDoc part = Part(doc); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "body feature");
             if (b == null) Ctx.Fail("Bodies.AddBody needs a body, not null");
             double v = Volume(b); string box = BoxText(b);
             List<IBody2> was = All(); double before = Total();
@@ -373,7 +373,7 @@ namespace SwLib
         public static IFeature CombineMany(string name, int op, IBody2 main, IEnumerable<IBody2> tools)
         {
             RequireHost("Bodies.Combine");
-            IModelDoc2 doc = Ctx.Model(); Part(doc); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "combine");
+            IModelDoc2 doc = Ctx.WriteModel("Bodies.CombineMany"); Part(doc); NoOpenSketch(doc); Sk.CheckFeatureName(doc, name, "combine");
             if (op != OpIntersect && op != OpCut && op != OpAdd) Ctx.Fail("op must be Bodies.OpCut, Bodies.OpAdd or Bodies.OpIntersect, not " + op);
             if (main == null) Ctx.Fail("combine '" + name + "' needs a main body");
             List<IBody2> ts = tools == null ? new List<IBody2>() : tools.Where(t => t != null).ToList();

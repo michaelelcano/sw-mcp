@@ -255,7 +255,7 @@ namespace SwMcp
             for (int i = 0; i < n; i++)
             {
                 string l, r; if (!SwLib.Par.SplitEquation(em.get_Equation(i), out l, out r) || !string.Equals(l, dimName, StringComparison.OrdinalIgnoreCase)) continue;
-                string bare = r; int c = bare.IndexOf('\''); if (c >= 0) bare = bare.Substring(0, c); bare = bare.Trim();
+                string bare = r; int c = SwLib.Par.CommentAt(bare); if (c >= 0) bare = bare.Substring(0, c); bare = bare.Trim();
                 Match m = Regex.Match(bare, "^\"([^\"]+)\"$");
                 bool plainVar = false;
                 if (m.Success) for (int j = 0; j < n; j++) { string lj, rj; if (em.get_GlobalVariable(j) && SwLib.Par.SplitEquation(em.get_Equation(j), out lj, out rj) && string.Equals(lj, m.Groups[1].Value, StringComparison.OrdinalIgnoreCase)) { plainVar = true; break; } }
@@ -275,7 +275,7 @@ namespace SwMcp
             string l, r; string unit = "", comment = "";
             if (SwLib.Par.SplitEquation(oldEquation, out l, out r))
             {
-                int c = r.IndexOf('\''); if (c >= 0) { comment = " " + r.Substring(c).Trim(); r = r.Substring(0, c); }
+                int c = SwLib.Par.CommentAt(r); if (c >= 0) { comment = " " + r.Substring(c).Trim(); r = r.Substring(0, c); }
                 Match um = Regex.Match(r.Trim(), @"^-?[0-9.]+(?:e-?[0-9]+)?\s*(mm|deg)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
                 if (um.Success) unit = um.Groups[1].Value;
             }

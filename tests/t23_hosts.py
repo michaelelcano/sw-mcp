@@ -132,7 +132,7 @@ STEPS += [
 STEPS += [
     ("run", {"argv": [ntpath.join(CFG_BAD, "sw-mcp.exe"), "config"], "env": CLEAR}),
     ("expect_error", True),
-    ("expect", "sw-mcp-t23-cfg-bad\\sw-mcp.json: unknown key 'nope' (known: host, project_root, work_dir, vendor_root)"),
+    ("expect", "sw-mcp-t23-cfg-bad\\sw-mcp.json: unknown key 'nope' (known: host, project_root, work_dir, vendor_root, locked_flags, write_roots)"),
     ("run", {"argv": [ntpath.join(CFG_OK, "sw-mcp.exe"), "config"], "env": CLEAR}),
     ("expect_error", False),
     ("expect", "host t23-host, projects "),

@@ -1,6 +1,6 @@
 // Reading an assembly back in the library's vocabulary (docs/DESIGN.md X2, X3): each component with its file, fixed or floating, whether
 // it is fully placed and what is still free, and where its origin is; each mate with its kind, its two entities by component and datum,
-// its value and parameter, and its state; the equation file it is linked to. Problems gives the assembly rules (A1 to A3, R28) for
+// its value and parameter, and its state; the equation file it is linked to. Problems gives the assembly rules (A1 to A4, R28) for
 // sw_check health and for Asm.Close, so the two never disagree. Read-only: nothing is selected, opened or written, and nothing here
 // needs Ctx (sw-mcp.exe calls it out of process on any assembly, the user's included). PROBES P70 to P75. C# 5.
 //
@@ -185,7 +185,7 @@ namespace SwLib
         }
 
         // Problems for sw_check health on an assembly, each line exactly "ERROR <rule> <subject>: <text> Fix: <fix>" or "NOTE <rule> <subject>: <text>"
-        // (rules: A1 component not fully placed, A2 mate in error or over defining, A3 component file missing or suppressed, R28 mate to an unnamed face),
+        // (rules: A1 component not fully placed, A2 mate in error or over defining, A3 component file missing or suppressed, A4 mate to a fillet, chamfer or pattern-copy face, R28 mate to an unnamed face),
         // empty when clean. Never throws.
         public static List<string> Problems(IModelDoc2 asm)
         {
@@ -232,6 +232,8 @@ namespace SwLib
                     string subj = "mate '" + m.Name + "'";
                     if (!m.Readable) { r.Add("NOTE A2 " + subj + ": its state could not be read."); continue; }
                     if (m.Suppressed) continue;
+                    string avoided = AvoidedEnd(asm, m.Name);
+                    if (avoided != null) r.Add("ERROR A4 " + subj + ": " + avoided + ": a change to that radius, size or count removes or remakes the face and breaks the mate (guide R34). Fix: mate to the component's planes, origin or a core face (Asm.DeleteMate(\"" + m.Name + "\"), then make it again).");
                     if (m.Code != 0 && !m.Warn)
                     {
                         List<string> warned = mates.Where(x => x != m && x.Warn && x.Code != 0).Select(x => "'" + x.Name + "'").ToList();
@@ -398,6 +400,9 @@ namespace SwLib
             if (t.EndsWith("Dim", StringComparison.Ordinal)) t = t.Substring(0, t.Length - 3);
             t = t.ToLowerInvariant();
             if (t == "planarangle") return "angle";
+            if (t == "limitdistance") return "distance limit";      // PROBES P99: MateLimitDistanceDim
+            if (t == "limitplanarangle") return "angle limit";      // MateLimitPlanarAngleDim
+            if (t == "profilecenter") return "profile center";
             return t == "" ? "mate" : t;
         }
 
@@ -446,6 +451,41 @@ namespace SwLib
         }
 
         // The mate's driving dimension, D1@<mate> (PROBES P71), in mm or degrees; NaN when it has none.
+        // "(range 10 to 30 mm)" for a distance or angle limit mate, read from its definition (PROBES P99); "" when unreadable.
+        internal static string LimitText(IModelDoc2 asm, string mate)
+        {
+            try
+            {
+                IFeature f = OwnFeature(asm, mate); object def = f == null ? null : f.GetDefinition();
+                IDistanceMateFeatureData dd = def as IDistanceMateFeatureData;
+                if (dd != null && dd.IsAdvancedMate) return "(range " + Ctx.N(dd.MinimumDistance * 1000) + " to " + Ctx.N(dd.MaximumDistance * 1000) + " mm)";
+                IAngleMateFeatureData ad = def as IAngleMateFeatureData;
+                if (ad != null && ad.IsAdvancedMate) return "(range " + Ctx.N(ad.MinimumAngle * 180 / Math.PI) + " to " + Ctx.N(ad.MaximumAngle * 180 / Math.PI) + " deg)";
+            }
+            catch { }
+            return "";
+        }
+
+        // A4 (guide R34, Phase 12 MR11): "its end on Pin is a face of a fillet ('Edge round')" when an entity the mate takes was made by a
+        // fillet, chamfer or pattern copy; null otherwise or when unreadable.
+        internal static string AvoidedEnd(IModelDoc2 asm, string mate)
+        {
+            try
+            {
+                IFeature f = OwnFeature(asm, mate); IMate2 mt = f == null ? null : f.GetSpecificFeature2() as IMate2; if (mt == null) return null;
+                int n = mt.GetMateEntityCount();
+                for (int i = 0; i < n; i++)
+                {
+                    IMateEntity2 me = mt.MateEntity(i) as IMateEntity2; if (me == null) continue;
+                    string fn; string why = FeatClass.AvoidedOwner(me.Reference, out fn); if (why == null) continue;
+                    string cn = ""; try { IComponent2 c = me.ReferenceComponent as IComponent2; if (c != null) cn = c.Name2; } catch { }
+                    return "its end" + (cn != "" ? " on " + cn : "") + " is a face of " + why + " ('" + fn + "')";
+                }
+            }
+            catch { }
+            return null;
+        }
+
         internal static double MateValue(IModelDoc2 asm, string mate, bool angle)
         {
             try
@@ -468,7 +508,7 @@ namespace SwLib
                 {
                     string l, rh; if (!Par.SplitEquation(em.get_Equation(i), out l, out rh)) continue;
                     if (!string.Equals(l, want, StringComparison.OrdinalIgnoreCase) && !l.StartsWith(want + "@", StringComparison.OrdinalIgnoreCase)) continue;
-                    string e = rh ?? ""; int c = e.IndexOf('\''); if (c >= 0) e = e.Substring(0, c); e = e.Trim();
+                    string e = rh ?? ""; int c = Par.CommentAt(e); if (c >= 0) e = e.Substring(0, c); e = e.Trim();
                     if (e.Length > 2 && e[0] == '"' && e[e.Length - 1] == '"' && e.IndexOf('"', 1) == e.Length - 1) e = e.Substring(1, e.Length - 2);
                     return e;
                 }
@@ -482,10 +522,11 @@ namespace SwLib
             try
             {
                 StringBuilder b = new StringBuilder("mate '" + m.Name + "': " + m.Kind);
-                if (m.Kind == "distance" || m.Kind == "angle")
+                if (m.Kind == "distance" || m.Kind == "angle" || m.Kind == "distance limit" || m.Kind == "angle limit")
                 {
-                    bool ang = m.Kind == "angle"; double v = MateValue(asm, m.Name, ang);
+                    bool ang = m.Kind == "angle" || m.Kind == "angle limit"; double v = MateValue(asm, m.Name, ang);
                     b.Append(double.IsNaN(v) ? " (value unreadable)" : " " + Ctx.N(v) + (ang ? " deg" : " mm"));
+                    if (m.Kind.EndsWith(" limit", StringComparison.Ordinal)) b.Append(" " + LimitText(asm, m.Name));
                     string bind = MateBinding(asm, m.Name); if (bind != null) b.Append(" = " + bind);
                 }
                 if (m.Rec != null) b.Append(m.Rec.Kind == "lock" ? ", " + m.Rec.Comp[0] + " to " + m.Rec.Comp[1] : ", " + m.Rec.EndText(0) + " to " + m.Rec.EndText(1));
@@ -547,7 +588,7 @@ namespace SwLib
                 foreach (string raw in File.ReadAllLines(f))
                 {
                     string l, rh; if (!Par.SplitEquation(raw.Trim(), out l, out rh)) continue;
-                    string e = rh ?? ""; int c = e.IndexOf('\''); if (c >= 0) e = e.Substring(0, c);
+                    string e = rh ?? ""; int c = Par.CommentAt(e); if (c >= 0) e = e.Substring(0, c);
                     vs.Add(l + " = " + e.Trim());
                 }
                 if (vs.Count == 0) return "it holds no variables";
@@ -600,6 +641,32 @@ namespace SwLib
                 else if (ga == "line" && gb == "point") fr.FixT(AsmFree.Perps(a.D));
                 else fr.Exact = false;
             }
+            else if (kind == "locked concentric")
+            {
+                if (ga == "line" && gb == "line") { fr.FixT(AsmFree.Perps(a.D)); fr.FixR(AsmFree.Perps(a.D)); fr.FixR(a.D); }
+                else fr.Exact = false;
+            }
+            else if (kind == "tangent")
+            {
+                // a cylinder on a plane: its axis keeps its distance from the plane and stays parallel to it (PROBES P99)
+                if (ga == "line" && gb == "plane") { fr.FixT(b.D); fr.FixR(AsmFree.Unit(AsmFree.Cross(a.D, b.D))); }
+                else if (ga == "plane" && gb == "line") { fr.FixT(a.D); fr.FixR(AsmFree.Unit(AsmFree.Cross(a.D, b.D))); }
+                else fr.Exact = false;
+            }
+            else if (kind == "width")
+            {
+                // centred across the width; whether it also holds the turns depends on the faces, so the read is marked inexact
+                if (ga == "plane") fr.FixT(a.D); else if (gb == "plane") fr.FixT(b.D);
+                fr.Exact = false;
+            }
+            else if (kind == "profile center" || kind == "locked profile center")
+            {
+                // face on face and centred; a rectangle also holds the turn about the face normal, a circle only when locked
+                double[] n = ga == "plane" ? a.D : gb == "plane" ? b.D : null;
+                if (n == null) { fr.Exact = false; }
+                else { foreach (double[] e in AsmFree.E3) fr.FixT(e); fr.FixR(AsmFree.Perps(n)); if (kind == "locked profile center") fr.FixR(n); else fr.Exact = false; }
+            }
+            else if (kind == "distance limit" || kind == "angle limit") { }   // a range holds no freedom: the component still moves within it
             else if (kind == "concentric")
             {
                 if (ga == "line" && gb == "line") { fr.FixT(AsmFree.Perps(a.D)); fr.FixR(AsmFree.Perps(a.D)); }

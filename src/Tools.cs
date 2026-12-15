@@ -27,7 +27,7 @@ namespace SwMcp
             // A9 (DESIGN wording; the 4.10 sentence is after item 4 above). Merged at integration from the rough and guide writers' patches.
             "When the user has drawn a sketch, read it with sw_inspect sketch detail adopt and sw_render sketch, state your reading in one or two lines, then adopt it (Rough.Read, s.Trace, Rough.Keep) on a checkpoint. " +
             "Adopt it in one sw_exec script; never edit, merge or build from the user's sketch itself. " +
-            "A sketch or PropertyManager page open in SOLIDWORKS is the user's: every tool except sw_status and sw_dialog refuses until it is closed. sw_guide iterate, adopt and outline give the procedures.";
+            "A sketch or PropertyManager page open in SOLIDWORKS is the user's: until it is closed only " + UserEdit.AllowedText + " run, and every other tool refuses. sw_guide iterate, adopt and outline give the procedures.";
 
         static string Q(string s) { return s.Replace('\'', '"'); }
         static Tool T(string name, string desc, string schema, int timeoutMs, Func<Dictionary<string, object>, ToolResult> f) { return T(name, desc, schema, timeoutMs, f, true); }
@@ -124,7 +124,7 @@ namespace SwMcp
                 240000, Export));
 
             Tool dialog = new Tool(); dialog.Name = "sw_dialog";
-            dialog.Description = "See and answer SOLIDWORKS dialogs without going through the API (works while an API call is blocked). action: list (default) shows open dialogs with their text and buttons; press clicks the button named in button (or 'close') on the dialog whose title contains title (default: the first); a button that saves (Save..., or Yes on a dialog that asks about saving) is only pressed with user_file_ok true, when the user asked for it; screenshot returns a picture of the SOLIDWORKS window, for PropertyManager pages and windows that list cannot read.";
+            dialog.Description = "See and answer SOLIDWORKS dialogs without going through the API (works while an API call is blocked). action: list (default) shows open dialogs with their text and buttons; press clicks the button named in button (or 'close') on the dialog whose title contains title (default: the first); a button that saves (Save..., or Yes on a dialog that asks about saving; recognised in an English SOLIDWORKS only) is only pressed with user_file_ok true, when the user asked for it; screenshot returns a picture of the SOLIDWORKS window, for PropertyManager pages and windows that list cannot read.";
             dialog.SchemaJson = Q("{'type':'object','properties':{'action':{'type':'string','enum':['list','press','screenshot']},'button':{'type':'string'},'title':{'type':'string'},'user_file_ok':{'type':'boolean'}}}");
             dialog.Run = Dialog; l.Add(dialog);
 
@@ -213,7 +213,7 @@ namespace SwMcp
                     if (docs != null) foreach (object o in docs)
                     {
                         IModelDoc2 d = (IModelDoc2)o; string title = d.GetTitle();
-                        s.Append((active != null && title == active.GetTitle() ? "  * " : "    ") + title + " (" + Measure.TypeName(d.GetType()) + (d.GetSaveFlag() ? ", unsaved changes" : "") + (d.Visible ? "" : ", not visible") + (Session.IsCreated(d) ? ", created by this server" : "") + ") " + d.GetPathName() + "\n");
+                        s.Append((Session.SameDoc(active, d) ? "  * " : "    ") + title + " (" + Measure.TypeName(d.GetType()) + (d.GetSaveFlag() ? ", unsaved changes" : "") + (d.Visible ? "" : ", not visible") + (Session.IsCreated(d) ? ", created by this server" : "") + ") " + d.GetPathName() + "\n");
                     }
                     if (active != null) s.Append("Active: " + Measure.Describe(Measure.Take(active)));
                     s.Append(Host.StatusLine() + "\n");
@@ -428,7 +428,7 @@ namespace SwMcp
                         // observations. Read-only: nothing is applied to the sketch.
                         IFeature rf = f; List<string> rough = null;
                         try { rough = WithLib(doc, new StringBuilder(), delegate { return SwLib.SkRough.Read(doc, rf).Lines(); }); }
-                        catch (Exception e) { if (Sw.LooksDead(e) || Sw.ServerFault(e)) throw; o.Add("Sketch '" + f.Name + "': the adopt read-back failed (" + Sw.Describe(e) + "); the D1 block follows."); }
+                        catch (Exception e) { if (Sw.LooksDead(e) || Sw.ServerFault(e)) throw; o.Add("Sketch '" + f.Name + "': the adopt read-back failed (" + Sw.Describe(e) + "); the plain read-back follows."); }
                         if (rough != null) { foreach (string line in rough) o.Add(line); read = true; }
                     }
                     if (!is3d && !read)
@@ -437,7 +437,7 @@ namespace SwMcp
                         try { foreach (string line in SwLib.SkRead.Describe(doc, f, false)) o.Add(line); read = true; }
                         catch (Exception e) { if (Sw.LooksDead(e) || Sw.ServerFault(e)) throw; o.Add("Sketch '" + f.Name + "': the read-back failed (" + Sw.Describe(e) + "); plain listing follows."); }
                     }
-                    if (is3d && detail == "adopt") o.Add("Sketch '" + f.Name + "': a 3D sketch is not read for adoption (D8 reads 2D sketches); the plain listing follows.");
+                    if (is3d && detail == "adopt") o.Add("Sketch '" + f.Name + "': a 3D sketch is not read for adoption (only 2D sketches are); the plain listing follows.");
                     if (!read)
                     {
                         object[] segs = null; try { segs = sk.GetSketchSegments() as object[]; } catch (Exception e) { if (Sw.LooksDead(e) || Sw.ServerFault(e)) throw; }
@@ -1307,7 +1307,9 @@ namespace SwMcp
                     IVertex vx = so as IVertex;
                     if (vx != null)
                     {
-                        double[] p = vx.GetPoint() as double[]; string at = SwLib.Ctx.N(p[0] * 1000) + ", " + SwLib.Ctx.N(p[1] * 1000) + ", " + SwLib.Ctx.N(p[2] * 1000);
+                        double[] p = vx.GetPoint() as double[];
+                        if (p == null || p.Length < 3) { o.Add(head + "vertex (SOLIDWORKS gave no point for it)"); continue; }
+                        string at = SwLib.Ctx.N(p[0] * 1000) + ", " + SwLib.Ctx.N(p[1] * 1000) + ", " + SwLib.Ctx.N(p[2] * 1000);
                         o.Add(head + "vertex (" + at + "); select again: Pick.Vertex(" + at + ")");
                         continue;
                     }
@@ -1579,6 +1581,9 @@ namespace SwMcp
                 {
                     if (title != "" && d.Title.ToLowerInvariant().IndexOf(title) < 0) continue;
                     // A save prompt answered with Save or Yes writes files, possibly the user's own: only when the user asked.
+                    // English UI only: the prompt is recognised by its English words (Save, Yes, Don't Save). SOLIDWORKS draws many of its
+                    // prompts itself (buttons read through UI Automation, with no control id), so no mark of a save prompt holds in every
+                    // language; on another UI language this guard does not see one (README, Requirements; DESIGN Z28).
                     string bl = button.Trim().ToLowerInvariant(), dt = (d.Title + " " + string.Join(" ", d.Texts.ToArray())).ToLowerInvariant();
                     bool discards = bl.StartsWith("don", StringComparison.Ordinal) || bl.StartsWith("do not", StringComparison.Ordinal) || bl.IndexOf("not save") >= 0 || bl.IndexOf("without sav") >= 0;
                     if (!A.B(a, "user_file_ok", false) && ((bl.IndexOf("save") >= 0 && !discards) || ((bl == "yes" || bl == "yes to all") && dt.IndexOf("save") >= 0)))

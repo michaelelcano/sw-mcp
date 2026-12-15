@@ -8,6 +8,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 
@@ -15,7 +16,18 @@ namespace SwMcp
 {
     public static class HostConfig
     {
-        static readonly string[] Known = { "host", "project_root", "work_dir", "vendor_root" };
+        static readonly string[] Known = { "host", "project_root", "work_dir", "vendor_root", "locked_flags", "write_roots" };
+        // The arguments with which a client asks past a guard for the user's files or the out-of-process sketch refusal. locked_flags
+        // in sw-mcp.json names those this host never accepts: a call that sets one true is refused before anything runs
+        // (Program.CallTool). Read from the file only, with no SWMCP_* variable, so whoever starts the server cannot loosen it.
+        public static readonly string[] OverrideFlags = { "user_file_ok", "allow_out_of_process_sketch", "discard_user_changes" };
+        public static readonly List<string> LockedFlags = new List<string>();
+        // write_roots in sw-mcp.json: when set, sw_export and sw_session save_as write only inside the work folder, the project folder,
+        // the vendor converted folder and these folders (each ends in \). Unset (empty), they may write into any existing folder, as
+        // before. Read from the file only, like locked_flags. It does not limit an sw_exec script (README, Security).
+        public static readonly List<string> WriteRoots = new List<string>();
+        // sw-mcp.json beside sw-mcp.exe, whether it exists or not.
+        public static readonly string ConfigPath;
         // ProjectRoot ends in \.
         public static readonly string HostName, ProjectRoot, WorkDir, Source;
         // Whether ProjectRoot is the default (Documents\sw-mcp-projects), which sw_status marks "(default)".
@@ -26,7 +38,7 @@ namespace SwMcp
         // An unknown key or an unreadable file throws here; Program.Main reads Line() first and stops naming the file.
         static HostConfig()
         {
-            string f = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "sw-mcp.json");
+            string f = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "sw-mcp.json"); ConfigPath = f;
             Dictionary<string, object> j = new Dictionary<string, object>();
             List<string> from = new List<string>();
             if (File.Exists(f))
@@ -45,6 +57,36 @@ namespace SwMcp
             WorkDir = w.Length > 3 ? w.TrimEnd('\\') : w;
             string vr = Get(j, "vendor_root", "SWMCP_VENDOR_ROOT", Path.Combine(WorkDir, "vendor-library"), from);
             VendorRoot = vr.Length > 3 ? vr.TrimEnd('\\') : vr;
+            object lf;
+            if (j.TryGetValue("locked_flags", out lf) && lf != null)
+            {
+                // a list such as ["user_file_ok", "discard_user_changes"], or "all"; a name that is not a flag stops the server here
+                List<string> given = new List<string>();
+                if (lf is string) given.AddRange(((string)lf).Split(',', ';'));
+                else if (lf is IEnumerable) { foreach (object item in (IEnumerable)lf) if (item != null) given.Add(item.ToString()); }
+                else throw new Exception(f + ": locked_flags is a list such as [\"user_file_ok\"], or \"all\"");
+                foreach (string g in given)
+                {
+                    string n = g.Trim(); if (n == "") continue;
+                    if (n == "all") { foreach (string x in OverrideFlags) if (!LockedFlags.Contains(x)) LockedFlags.Add(x); continue; }
+                    if (Array.IndexOf(OverrideFlags, n) < 0) throw new Exception(f + ": locked_flags names '" + n + "', which is not one of " + string.Join(", ", OverrideFlags) + " (or all)");
+                    if (!LockedFlags.Contains(n)) LockedFlags.Add(n);
+                }
+            }
+            object wr;
+            if (j.TryGetValue("write_roots", out wr) && wr != null)
+            {
+                List<string> given = new List<string>();
+                if (wr is string) given.AddRange(((string)wr).Split(';'));
+                else if (wr is IEnumerable) { foreach (object item in (IEnumerable)wr) if (item != null) given.Add(item.ToString()); }
+                else throw new Exception(f + ": write_roots is a list of folders, such as [\"D:\\\\CAD out\"]");
+                foreach (string g in given)
+                {
+                    string n = System.Environment.ExpandEnvironmentVariables(g.Trim()); if (n == "") continue;
+                    if (!Path.IsPathRooted(n)) throw new Exception(f + ": write_roots names '" + n + "', which is not a full path");
+                    string d = Dir(Path.GetFullPath(n)); if (!WriteRoots.Contains(d)) WriteRoots.Add(d);
+                }
+            }
             Source = from.Count == 0 ? "defaults" : string.Join(" and ", from.ToArray());
         }
 
@@ -67,6 +109,18 @@ namespace SwMcp
         }
 
         static string Dir(string p) { return p.EndsWith("\\") ? p : p + "\\"; }
+
+        // Null when a tool may write the file at path, else the refusal (write_roots). Always null while write_roots is unset.
+        public static string WriteRootRefusal(string path)
+        {
+            if (WriteRoots.Count == 0 || string.IsNullOrEmpty(path)) return null;
+            string full; try { full = Path.GetFullPath(path); } catch { return "write_roots: " + path + " is not a path this host can check. Nothing was written."; }
+            List<string> ok = new List<string>(WriteRoots); ok.Add(Dir(Path.GetFullPath(WorkDir))); ok.Add(ProjectRoot);
+            foreach (string r in ok) if (full.StartsWith(r, StringComparison.OrdinalIgnoreCase)) return null;
+            if (SwLib.Vendor.IsConvertedPath(full)) return null;
+            return "REFUSED: " + full + " is outside the folders this host writes to (write_roots in " + ConfigPath + "): the work folder " + WorkDir +
+                ", the project folder " + ProjectRoot.TrimEnd('\\') + " and " + string.Join(", ", WriteRoots.Select(x => x.TrimEnd('\\')).ToArray()) + ". Nothing was written.";
+        }
 
         // The part of a path after the project root, or null when the path is not in the project folder.
         public static string ProjectRelative(string p)
@@ -98,7 +152,9 @@ namespace SwMcp
         {
             string projects = "projects " + ProjectRoot + (ProjectRootIsDefault ? " (default" + (ProjectExists() ? ")" : ", created on first deliver)")
                 : ProjectExists() ? "" : " (missing, created on first deliver)");
-            return "host " + HostName + ", " + projects + ", work " + WorkDir + " (from " + Source + "), vendor parts " + VendorRoot;   // t23 reads "projects ..., work ... (from": new facts go after it
+            return "host " + HostName + ", " + projects + ", work " + WorkDir + " (from " + Source + "), vendor parts " + VendorRoot +   // t23 reads "projects ..., work ... (from": new facts go after it
+                (LockedFlags.Count > 0 ? ", locked flags " + string.Join(", ", LockedFlags.ToArray()) : "") +
+                (WriteRoots.Count > 0 ? ", writes only in the work and project folders and " + string.Join(", ", WriteRoots.ToArray()) : "");
         }
 
         // One more source file for every sw_exec script (src/Exec.cs CompileScript): a script runs inside SOLIDWORKS and cannot see

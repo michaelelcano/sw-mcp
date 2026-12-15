@@ -104,7 +104,7 @@ namespace SwLib
         {
             if (!Ctx.InHost) Ctx.Fail("Sk.Begin runs only inside SOLIDWORKS: the in-process host is not loaded (see sw_status; sw_session load_host). A sketch must never stay open between two calls.");
             if (Active != null && !Active.Closed) Ctx.Fail("sketch '" + Active.Name + "' is still open: Close() it before beginning another");
-            ISldWorks app = Ctx.App; IModelDoc2 doc = Ctx.Model();
+            ISldWorks app = Ctx.App; IModelDoc2 doc = Ctx.WriteModel("Sk.Begin");
             if (doc.GetType() != 1) Ctx.Fail("Sk.Begin works in parts only");
             CheckPrefs(app);
             if (doc.SketchManager.ActiveSketch != null) Ctx.Fail("a sketch is already open in this document");
@@ -406,8 +406,14 @@ namespace SwLib
 
         public void Horizontal(SkLine l) { Rel("sgHORIZONTAL2D", 4, "horizontal", l); }
         public void Horizontal(SkPoint a, SkPoint b) { Rel("sgHORIZONTALPOINTS2D", 25, "horizontal points", a, b); }
+        // A sketch point level with a vertex of an earlier feature (s.Ref(vertex)), in this sketch's x direction (PROBES P97).
+        public void Horizontal(SkPoint a, SkRef vertex) { NeedVertex(vertex, "Horizontal"); Rel("sgHORIZONTALPOINTS2D", 25, "horizontal points", a, vertex); }
         public void Vertical(SkLine l) { Rel("sgVERTICAL2D", 5, "vertical", l); }
         public void Vertical(SkPoint a, SkPoint b) { Rel("sgVERTICALPOINTS2D", 26, "vertical points", a, b); }
+        // A sketch point in line with a vertex of an earlier feature (s.Ref(vertex)), in this sketch's y direction (PROBES P97).
+        public void Vertical(SkPoint a, SkRef vertex) { NeedVertex(vertex, "Vertical"); Rel("sgVERTICALPOINTS2D", 26, "vertical points", a, vertex); }
+        static void NeedVertex(SkRef r, string call) { if (r == null || !(r.E is IVertex)) Ctx.Fail(call + " with a model reference takes a vertex of an earlier feature (s.Ref(vertex)), not " + (r == null ? "null" : r.Id)); }
+        static void NeedEdge(SkRef r, string call) { if (r == null || !(r.E is IEdge)) Ctx.Fail(call + " with a model reference takes an edge of an earlier feature (s.Ref(edge)), not " + (r == null ? "null" : r.Id)); }
         // A point on another point, or on a line, circle or arc.
         // Two points of this sketch become one point (merged, as SOLIDWORKS does when an end point is dragged onto another; no relation
         // is listed, PROBES P6); a point and the origin or a curve get a coincident relation.
@@ -415,6 +421,12 @@ namespace SwLib
         // sketch's own point list: one of the two ids must be gone. A circle's centre and a CenterRect centre stayed two points, the circle
         // free, while the old position check passed (2026-12-12). When SOLIDWORKS does not merge, a coincident relation holds the two, and
         // when it takes none, horizontal and vertical point relations do; either way the line printed says which.
+        // A vertex of an earlier feature (s.Ref(vertex)) on a sketch line or arc: the line, extended, passes through it (PROBES P97).
+        public void Coincident(SkRef vertex, SkSeg curve)
+        {
+            NeedVertex(vertex, "Coincident"); if (curve == null) Ctx.Fail("Coincident(vertex, curve) needs a sketch line or arc");
+            RelOf("sgCOINCIDENT", new int[] { 9 }, "coincident", new object[] { vertex, curve });
+        }
         public void Coincident(SkPoint p, object pointOrCurve)
         {
             SkPoint q = pointOrCurve as SkPoint;
@@ -465,18 +477,34 @@ namespace SwLib
             return r;
         }
         public void Midpoint(SkPoint p, SkLine l) { Rel("sgATMIDDLE", 12, "midpoint", p, l); }
+        // The midpoint of an edge of an earlier feature (s.Ref(edge)): the point follows the edge's length. If an earlier feature later
+        // splits that edge (a notch, a cut), SOLIDWORKS moves the point to the middle of one piece with no error and no dangling relation
+        // (PROBES P97), so use it only on a core edge nothing upstream can split; for "centred on the part", Symmetric about a plane or the
+        // midpoint of a sketch line.
+        public void Midpoint(SkPoint p, SkRef edge)
+        {
+            NeedEdge(edge, "Midpoint"); Rel("sgATMIDDLE", 12, "midpoint", p, edge);
+            Ctx.Print("SKETCH NOTE: " + p.Id + " is at the midpoint of " + edge.Id + ": it stays centred only while nothing before this sketch splits that edge (PROBES P97)");
+        }
         // b may be a model edge (s.Ref(edge)) in the calls that take object.
         public void Concentric(SkSeg a, object b) { Rel("sgCONCENTRIC", 10, "concentric", a, b); }
         public void Coradial(SkSeg a, object b) { Rel("sgCORADIAL", 28, "coradial", a, b); }
         public void Tangent(SkSeg a, object b) { Rel("sgTANGENT", 6, "tangent", a, b); }
         // Equal length or equal diameter; with more than two, each is made equal to the first.
+        // As long as an edge of an earlier feature (s.Ref(edge)): a line takes the edge's length, an arc or circle its radius (PROBES P97).
+        public void Equal(SkSeg a, SkRef edge) { NeedEdge(edge, "Equal"); Rel("sgSAMELENGTH", 14, "equal", a, edge); }
         public void Equal(params SkSeg[] segs) { if (segs.Length < 2) Ctx.Fail("Equal needs two or more entities"); for (int i = 1; i < segs.Length; i++) Rel("sgSAMELENGTH", 14, "equal", segs[0], segs[i]); }
         public void Parallel(SkLine a, object b) { Rel("sgPARALLEL", 7, "parallel", a, b); }
         public void Perpendicular(SkLine a, object b) { Rel("sgPERPENDICULAR", 8, "perpendicular", a, b); }
         public void Collinear(SkLine a, object b) { Rel("sgCOLINEAR", 27, "collinear", a, b); }
         // Two points (or two entities) symmetric about a centerline.
         public void Symmetric(object a, object b, SkLine centerline) { if (!centerline.Construction) Ctx.Fail("Symmetric needs a construction line (CLine) as the axis, not " + centerline.Id); Rel("sgSYMMETRIC", 11, "symmetric", a, b, centerline); }
-        public void AtIntersection(SkPoint p, SkLine a, SkLine b) { Rel("sgATINTERSECT", 13, "intersection", p, a, b); }
+        // A point where two lines cross, extended if they do not reach: sketch lines or edges of earlier features (s.Ref(edge), PROBES P97).
+        public void AtIntersection(SkPoint p, object a, object b)
+        {
+            foreach (object e in new object[] { a, b }) if (!(e is SkLine) && !(e is SkRef && ((SkRef)e).E is IEdge)) Ctx.Fail("AtIntersection takes two lines: sketch lines or edges of earlier features (s.Ref(edge)), not " + (e == null ? "null" : e.ToString()));
+            Rel("sgATINTERSECT", 13, "intersection", p, a, b);
+        }
         public void Fix(object e)
         {
             if (AllowFix == null) Ctx.Fail("Fix(" + e + ") is refused (R2): locate it from the origin, a plane or other geometry. If a Fixed relation is really intended, begin the sketch with allowFix: \"reason\".");

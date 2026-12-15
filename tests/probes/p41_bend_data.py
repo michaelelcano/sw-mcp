@@ -13,7 +13,7 @@
 #   - whether the same read works out of process (unload_host, the read, load_host).
 # Signatures assumed, and why: typed calls only where lib/ or src/ already compile against them (SetSuppression2, IsSuppressed,
 # GetParents, GetSketchSegments, ISketchSegment.IsBendLine and ISketchLine.GetBendLineDirection, both in
-# docs/api-reference-sketch-params.txt); IOneBendFeatureData and IFlatPatternFeatureData are dumped by reflection over the interop
+# sw_api_docs); IOneBendFeatureData and IFlatPatternFeatureData are dumped by reflection over the interop
 # interface and their candidate methods (FlatPatternSketchSegments, FlatPatternSketchSegments2, GetBendLines, ...) called late
 # bound; GetBendState / SetBendState through typeof(IPartDoc) so a missing member prints instead of failing the compile.
 # Scratch part <work_dir>\probes\p41_part.SLDPRT; closed at the end discarding changes.

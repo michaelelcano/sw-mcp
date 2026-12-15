@@ -55,6 +55,21 @@ degrees in the sketch's own 2D axes.
    Collinear, Symmetric(a, b, centerline) (where the centerline must be a CLine), and AtIntersection(p, a, b).
    Fix(e) works only in a sketch begun with allowFix: "reason" (R2).
 
+   Relations to the geometry of earlier features (the reference rule, sw_guide modeling-rules step 6). Wrap a model edge or vertex
+   with s.Ref(...) and snap to it the way you would by hand (PROBES P97; each follows when the earlier feature changes size):
+   - Coincident(p, s.Ref(edge or vertex)): a point on an edge or at a vertex. On an edge it slides along the edge's infinite line (an
+     arc edge: its full circle), so give it a second constraint.
+   - Coincident(s.Ref(vertex), line): the line, extended, passes through the vertex.
+   - Collinear(line, s.Ref(edge)), Parallel, Perpendicular, Tangent(seg, s.Ref(round edge)), Concentric(arc, s.Ref(round edge)).
+   - Midpoint(p, s.Ref(edge)): only on an edge that nothing before this sketch can split. A split moves the point to the middle of one
+     piece with no error and no dangling relation, and the script prints a SKETCH NOTE saying so. For "centred on the part" use
+     Symmetric about a plane or the midpoint of a sketch line.
+   - Equal(line or arc, s.Ref(edge)): the line takes the edge's length, an arc the edge's radius.
+   - Horizontal(p, s.Ref(vertex)) and Vertical(p, s.Ref(vertex)): level with or in line with a vertex.
+   - AtIntersection(p, a, b): where two lines cross, each a sketch line or s.Ref(edge).
+   An edge off the sketch plane is used through its projection, so a sketch on a standard plane can snap to the core's edges above or
+   below it. Never snap to the edges of a fillet, chamfer or pattern copy (R30).
+
 4. Dimensions. Dimension calls are Length(line, name, expect), Dist(a, b, ...), DistH, DistV, Dia(circle, ...), Rad(arc or circle,
    ...), and Angle(a, b, ...). Each returns an SkDim with Name, Value, IsAngle, and FullName = name@sketch.
    - name uses lower case letters, digits and _, starts with a letter, appears once per sketch, and is never auto_N (R17).
@@ -106,6 +121,10 @@ degrees in the sketch's own 2D axes.
    s.DeleteRelation("horizontal", line) and s.DeleteDim(name), which removes its equation first. Close verifies an edited sketch
    the same way as a new sketch and prints "(edited)". sw_exec saves the part before an edit script and reopens the saved file if
    the script fails. See sw_guide iterate for when to edit a sketch rather than a value.
+   To change a segment that later features or sketches use (a face it makes, an edge they snap to), draw the successor and call
+   s.Replace(old, new) (Replace Entity, PROBES P98): their references move to the new segment and the old one's dimensions stay
+   on it; the old segment's own relations (horizontal, tangent) go with it and are listed, so add back the ones that still hold.
+   s.Delete on a segment and drawing it again breaks those references (5 of 8 relations dangled in P98), and Delete says so.
 
 8. What fails on purpose.
    - Sk.Begin or Sk.Edit fails if called out of process, with another sketch open, or with toggle 10 or 100 on (sw_exec turns

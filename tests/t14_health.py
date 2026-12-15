@@ -162,10 +162,10 @@ STEPS = [
     # bad arguments: refused before anything runs
     ("sw_check", {CHECK_ARG: "bogus"}),
     ("expect_error", True),
-    ("expect", "sw_check needs action: health, flex, compare, interference or bends, not 'bogus'. Nothing was done."),
+    ("expect", "sw_check needs action: health, flex, suppress, compare, interference or bends, not 'bogus'. Nothing was done."),
     ("sw_check", {}),
     ("expect_error", True),
-    ("expect", "sw_check needs action: health, flex, compare, interference or bends. Nothing was done."),
+    ("expect", "sw_check needs action: health, flex, suppress, compare, interference or bends. Nothing was done."),
     ("sw_check", {CHECK_ARG: "health", "path": PLATE}),
     ("expect_error", True),
     ("expect", "sw_check health does not take path (compare or interference), so nothing was done."),
@@ -203,7 +203,8 @@ STEPS = [
     ("expect_error", False),
     ("expect", "NOTE R1 sketch 'Tab profile': is UNDER DEFINED: free "),
     ("expect", "Waived: under-defined accepted: t14: a free tab, to check the waiver"),
-    ("expect", "HEALTH: clean (1 notes, 0 info)"),
+    ("expect", "NOTE R33 feature 'Tab': has a Blind depth of 6 mm, exactly the distance from its sketch plane to a face of 'Plate'"),   # the tab is as thick as the plate
+    ("expect", "HEALTH: clean (2 notes, 0 info)"),
     health(feature="Hole"),
     ("expect_error", False),
     ("expect_not", "Tab profile"),

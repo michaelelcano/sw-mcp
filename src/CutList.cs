@@ -108,7 +108,7 @@ namespace SwMcp
                 double[] n = f.Normal as double[]; if (n == null) continue; double area = f.GetArea();
                 if (want != null) { if (Dot(n, want) < 0.999) continue; if (area > bestScore) { bestScore = area; best = f; } continue; }
                 if (area < big * 0.5) continue;
-                double[] fb = f.GetBox() as double[]; double[] fc = { (fb[0] + fb[3]) * 500, (fb[1] + fb[4]) * 500, (fb[2] + fb[5]) * 500 };
+                double[] fb = f.GetBox() as double[]; if (fb == null || fb.Length < 6) continue; double[] fc = { (fb[0] + fb[3]) * 500, (fb[1] + fb[4]) * 500, (fb[2] + fb[5]) * 500 };
                 double score = InnerLoops(f) * 10 + (Dot(Sub(cabCentre, fc), n) > 1e-6 ? 1 : 0) + area / big * 0.5;
                 if (score > bestScore) { bestScore = score; best = f; }
             }

@@ -233,32 +233,15 @@ namespace SwLib
         // The assembly a call that changes it may work on (Insert, the mates, DeleteMate, Close with allowFree, Shared, LinkAll): the
         // document the script started on, which sw_exec checked (one this server made, or user_file_ok), or another this server made.
         // Ctx.Model() follows the active document, so a script that activated the user's assembly would otherwise change it unchecked
-        // (review 2026-12-12).
+        // (review 2026-12-12). The check is Ctx.MayWrite, which Ctx.WriteModel applies to the calls that change a part.
         internal static IModelDoc2 AsmWrite(string call)
         {
             IModelDoc2 d = AsmDoc(call);
-            if (SameDoc(d, Ctx.Doc) || ServerMadeDoc(d)) return d;
+            if (Ctx.MayWrite(d)) return d;
             string start = "none"; try { if (Ctx.Doc != null) start = AsmRead.DocName(Ctx.Doc); } catch { start = "a document no longer open"; }
             Ctx.Fail(call + " would change " + AsmRead.DocName(d) + ", the active document, which is not the one this script started on (" + start + ") and which this server did not make, so it counts as the user's. Nothing was changed. " +
                 "Activate the script's own document again before calling Asm, or change " + AsmRead.DocName(d) + " in an sw_exec call of its own (a user's document needs user_file_ok, given only when the user asked for it to be changed)");
             return d;
-        }
-
-        static bool SameDoc(IModelDoc2 a, IModelDoc2 b)
-        {
-            if (a == null || b == null) return false; if (ReferenceEquals(a, b)) return true;
-            string pa = "", pb = "", ta = null, tb = null;
-            try { pa = a.GetPathName() ?? ""; pb = b.GetPathName() ?? ""; ta = a.GetTitle(); tb = b.GetTitle(); } catch { return false; }
-            return pa != "" ? string.Equals(pa, pb, StringComparison.OrdinalIgnoreCase) : pb == "" && string.Equals(ta, tb, StringComparison.Ordinal);
-        }
-
-        // By its path in created.txt once saved, by its title in this SOLIDWORKS session before that (lib/ParShare.cs).
-        static bool ServerMadeDoc(IModelDoc2 d)
-        {
-            string p = ""; try { p = d.GetPathName() ?? ""; } catch { return false; }
-            if (p != "") return Par.ServerMade(p);
-            int pid = 0; string t = null; try { if (Ctx.App != null) pid = Ctx.App.GetProcessID(); t = d.GetTitle(); } catch { }
-            return Par.ServerMadeTitle(pid, t);
         }
 
         static string Plural(int n, string what) { return n + " " + what + (n == 1 ? "" : "s"); }
@@ -300,7 +283,7 @@ namespace SwLib
             int before = 0; try { before = asm.GetComponentCount(false); } catch { }
             bool first = before == 0;
             if (first && (x != 0 || y != 0 || z != 0))
-                Ctx.Fail("the first component of an assembly goes at the origin, fixed, with its planes on the assembly's (M25), so it takes no (x, y, z): Asm.Insert(path, \"" + name + "\") places it, and mates place the others");
+                Ctx.Fail("the first component of an assembly goes at the origin, fixed, with its planes on the assembly's, so it takes no (x, y, z): Asm.Insert(path, \"" + name + "\") places it, and mates place the others");
             double[] xf = new double[16]; xf[0] = 1; xf[4] = 1; xf[8] = 1; xf[9] = x / 1000.0; xf[10] = y / 1000.0; xf[11] = z / 1000.0; xf[12] = 1;
             // AddComponents3 gives every renamed component back its file-based name, with new instance numbers ('Alpha' -> 'p78_plate-2',
             // PROBES P79); AddComponent5 and DeleteSelection2 leave names alone, but AddComponent5 places the bounding-box centre, not the
@@ -324,7 +307,7 @@ namespace SwLib
                 try { c.Select4(false, null, false); asm.FixComponent(); held = c.IsFixed(); } catch { } finally { doc.ClearSelection2(true); }
                 if (!held)
                     Ctx.Fail("the first component '" + name + "' could not be fixed (FixComponent left IsFixed false), " + (Remove(doc, c) ? "so it was taken out again" : "and SOLIDWORKS did not take it out again (DeleteSelection2 returned false): it is still in the assembly, floating") +
-                        ": nothing else in the assembly would hold still (M25)");
+                        ": nothing else in the assembly would hold still");
             }
             string moved;
             if (!Rename(doc, c, name, out moved))
@@ -350,7 +333,7 @@ namespace SwLib
                     ". Report this: Asm names a component on its FeatureManager node (PROBES P70, P78)");
             }
             string file = System.IO.Path.GetFileName(p);
-            if (first) Ctx.Print("Component '" + name + "': " + file + ", the first in the assembly, so it is fixed at the origin with its planes on the assembly's (M25).");
+            if (first) Ctx.Print("Component '" + name + "': " + file + ", the first in the assembly, so it is fixed at the origin with its planes on the assembly's.");
             else Ctx.Print("Component '" + name + "': " + file + " at (" + Ctx.N(x) + ", " + Ctx.N(y) + ", " + Ctx.N(z) + ") mm, floating: mate it until it is fully placed (Asm.Close checks).");
             return new AsmComp(c);
         }
@@ -587,12 +570,12 @@ namespace SwLib
             try { if (pt != null) e = c.GetCorresponding(pt); } catch { }
             if (!(e is ISketchPoint))
                 Ctx.Fail(call + ": SOLIDWORKS gave no assembly point for the origin of " + ac.Name + " (" + (pt == null ? "its Origin feature showed no sketch point" : e == null ? "IComponent2.GetCorresponding returned nothing" : "IComponent2.GetCorresponding returned something other than a sketch point") +
-                    "; UNCONFIRMED, probe P78). Mate its planes instead: Coincident mates of its Right, Top and Front planes place its origin");
+                    "). Mate its planes instead: Coincident mates of its Right, Top and Front planes place its origin");
             return new AsmRef(e, ac.Name, "origin", "Origin");
         }
 
         // A face named in the part with Pick.Name (R28: a named face survives rebuilds, a face found by position may not), taken into the
-        // assembly (GetEntityByName as Pick.Named; GetCorresponding on a face: UNCONFIRMED, probe P78).
+        // assembly (GetEntityByName as Pick.Named; GetCorresponding on a named face: PROBES P78).
         internal static AsmRef CompFace(AsmComp ac, string name)
         {
             string call = ac.Name + ".Face(\"" + name + "\")";
@@ -603,7 +586,7 @@ namespace SwLib
             if (f == null) Ctx.Fail(call + ": " + AsmRead.DocName(md) + " has no face named '" + name + "'. Name it in the part: Pick.Name(face, \"" + name + "\") in a script on the part (sw_guide pick), save the part, then call " + call + " again");
             object e = null; string err = null;
             try { e = c.GetCorresponding(f); } catch (Exception x) { err = x.Message; }
-            if (e == null) Ctx.Fail(call + ": SOLIDWORKS gave no assembly face for it (IComponent2.GetCorresponding on a face " + (err != null ? "failed: " + err : "returned null") + "; UNCONFIRMED, probe P78). Mate the part's planes or axes instead");
+            if (e == null) Ctx.Fail(call + ": SOLIDWORKS gave no assembly face for it (IComponent2.GetCorresponding on a face " + (err != null ? "failed: " + err : "returned null") + "). Mate the part's planes or axes instead");
             return new AsmRef(e, ac.Name, "face", name);
         }
 
@@ -723,6 +706,9 @@ namespace SwLib
                 r = OwnDatum(doc, s, t == "RefAxis" ? "axis" : "plane", call + " (" + which + " entity \"" + s + "\")");
             }
             AsmEnd e = new AsmEnd();
+            // R34 (Phase 12 MR11): never a face, edge or vertex a fillet, chamfer or pattern copy made
+            { string fn; string why = FeatClass.AvoidedOwner(r != null ? r.Entity : o, out fn);
+              if (why != null) Ctx.Fail(call + ": the " + which + " entity (" + (r != null ? r.ToString() : Describe(o)) + ") is a face of " + why + " ('" + fn + "'): a change to that radius, size or count removes or remakes the face and breaks the mate (guide R34). Mate to the component's planes, origin or a core face instead."); }
             if (r != null)
             {
                 e.Entity = r.Entity; e.Comp = r.Comp; e.End = r.Kind; e.Datum = r.Datum;
@@ -773,6 +759,14 @@ namespace SwLib
                 case "angle": return "An angle mate takes two planes or planar faces";
                 case "parallel": return "A parallel mate takes two planes, planar faces or axes";
                 case "lock": return "A lock mate takes two components";
+                case "perpendicular": return "A perpendicular mate takes two planes, planar faces or axes";
+                case "tangent": return "A tangent mate takes a cylindrical face and a plane, planar face or cylinder";
+                case "width": return "A width mate takes two planar faces on each side";
+                case "profile center": case "locked profile center": return "A profile center mate takes two planar faces with rectangular or round outlines";
+                case "symmetric": return "A symmetric mate takes two faces, edges or points and a plane";
+                case "distance limit": return "A distance limit takes two planes or planar faces facing the same way";
+                case "angle limit": return "An angle limit takes two planes or planar faces";
+                case "locked concentric": return "A concentric mate takes two cylindrical faces or axes, or one of each";
             }
             return "";
         }
@@ -922,7 +916,8 @@ namespace SwLib
                 if (code != 0) Ctx.Print("MATE NOTE: mate '" + name + "' reports a warning (SOLIDWORKS " + AsmRead.CodeText(code, true) + "); another mate may hold the same freedom.");
             }
             finally { try { doc.ClearSelection2(true); } catch { } }
-            string val = kind == "distance" ? " " + Ctx.N(value) + " mm" : kind == "angle" ? " " + Ctx.N(value) + " deg" : "";
+            string val = kind == "distance" || kind == "distance limit" ? " " + Ctx.N(value) + " mm" : kind == "angle" || kind == "angle limit" ? " " + Ctx.N(value) + " deg" : "";
+            if (kind == "distance limit" || kind == "angle limit") val += " " + AsmRead.LimitText(doc, name);
             string bind = param != null ? " = " + param.Trim().Trim('"') : "";
             string r28 = a.End == "entity" || b.End == "entity" ? " NOTE R28: an entity found some other way than a datum or a face named in its part; a rebuild that remakes it can break the mate." : "";
             // Y2: a face found by its shape is the way to mate a part with no names; a note, and the record says how it was found.
@@ -960,15 +955,17 @@ namespace SwLib
         // Two axes or cylindrical faces on one line. Y2: when an end is a face found by shape (comp.Cyl(dia)), which way its axis
         // runs is SOLIDWORKS' own choice, so the mate takes the alignment nearer to how the component sits now (swMateAlignCLOSEST):
         // the part keeps pointing the way it points. flip: true asks for the anti-aligned mate as before.
-        public static IFeature Concentric(string name, object a, object b, bool flip = false)
+        // lockRotation: true also holds the turn about the shared axis (IConcentricMateFeatureData.LockRotation, PROBES P99): a pin
+        // that must not spin, a knob whose flat must stay put, in one mate instead of a second plane mate.
+        public static IFeature Concentric(string name, object a, object b, bool flip = false, bool lockRotation = false)
         {
             const string call = "Asm.Concentric"; IModelDoc2 doc = AsmWrite(call); CheckName(doc, name, "mate");
             AsmEnd ea = End(doc, a, "first", call), eb = End(doc, b, "second", call);
             int al = !flip && (ea.End == "shape" || eb.End == "shape") ? (int)SolidWorks.Interop.swconst.swMateAlign_e.swMateAlignCLOSEST : Aligned(flip);
-            return Make(doc, call, "concentric", name, ea, eb, (int)SolidWorks.Interop.swconst.swMateType_e.swMateCONCENTRIC, md =>
+            return Make(doc, call, lockRotation ? "locked concentric" : "concentric", name, ea, eb, (int)SolidWorks.Interop.swconst.swMateType_e.swMateCONCENTRIC, md =>
             {
                 IConcentricMateFeatureData d = (IConcentricMateFeatureData)md;
-                d.EntitiesToMate = Wrap(ea.Entity, eb.Entity); d.MateAlignment = al;
+                d.EntitiesToMate = Wrap(ea.Entity, eb.Entity); d.MateAlignment = al; d.LockRotation = lockRotation;
             }, null, 0, false);
         }
 
@@ -1027,6 +1024,116 @@ namespace SwLib
             }, null, 0, false);
         }
 
+        // Two planes, planar faces or axes at right angles (it holds one turn only; PROBES P99).
+        public static IFeature Perpendicular(string name, object a, object b)
+        {
+            const string call = "Asm.Perpendicular"; IModelDoc2 doc = AsmWrite(call); CheckName(doc, name, "mate");
+            AsmEnd ea = End(doc, a, "first", call), eb = End(doc, b, "second", call);
+            return Make(doc, call, "perpendicular", name, ea, eb, (int)SolidWorks.Interop.swconst.swMateType_e.swMatePERPENDICULAR, md =>
+            {
+                IPerpendicularMateFeatureData d = (IPerpendicularMateFeatureData)md;
+                d.EntitiesToMate = Wrap(ea.Entity, eb.Entity);
+            }, null, 0, false);
+        }
+
+        // A cylindrical face touching a plane or planar face along a line (PROBES P99: a pin lying on a plate). flip: true puts it on the
+        // other side.
+        public static IFeature Tangent(string name, object a, object b, bool flip = false)
+        {
+            const string call = "Asm.Tangent"; IModelDoc2 doc = AsmWrite(call); CheckName(doc, name, "mate");
+            AsmEnd ea = End(doc, a, "first", call), eb = End(doc, b, "second", call); int al = Aligned(flip);
+            if (ea.Shape != "a cylindrical face" && eb.Shape != "a cylindrical face" && ea.Shape != "a face" && eb.Shape != "a face")
+                Ctx.Fail(call + " '" + name + "': a tangent mate takes a cylindrical face and a plane, planar face or other cylinder; " + ea.Shape + " and " + eb.Shape + " are flat: Asm.Coincident or Asm.Distance places flat on flat");
+            return Make(doc, call, "tangent", name, ea, eb, (int)SolidWorks.Interop.swconst.swMateType_e.swMateTANGENT, md =>
+            {
+                ITangentMateFeatureData d = (ITangentMateFeatureData)md;
+                d.EntitiesToMate = Wrap(ea.Entity, eb.Entity); d.MateAlignment = al;
+            }, null, 0, false);
+        }
+
+        // Width (PROBES P99): the tab's two faces (tabA, tabB, on the component being placed) centred between the two width faces
+        // (widthA, widthB, on the other component or the assembly). It holds the tab's position across the width, the way a slot holds a
+        // key; the tab may be narrower than the gap. The design intent "centred in the slot" in one mate, with no distance to keep equal.
+        public static IFeature Width(string name, object widthA, object widthB, object tabA, object tabB)
+        {
+            const string call = "Asm.Width"; IModelDoc2 doc = AsmWrite(call); CheckName(doc, name, "mate");
+            AsmEnd w1 = End(doc, widthA, "first width", call), w2 = End(doc, widthB, "second width", call);
+            AsmEnd t1 = End(doc, tabA, "first tab", call), t2 = End(doc, tabB, "second tab", call);
+            if (!string.Equals(w1.Comp, w2.Comp, StringComparison.OrdinalIgnoreCase)) Ctx.Fail(call + " '" + name + "': the two width faces must be on one component (" + (w1.Comp == "" ? "the assembly" : w1.Comp) + " and " + (w2.Comp == "" ? "the assembly" : w2.Comp) + ")");
+            if (!string.Equals(t1.Comp, t2.Comp, StringComparison.OrdinalIgnoreCase)) Ctx.Fail(call + " '" + name + "': the two tab faces must be on one component (" + (t1.Comp == "" ? "the assembly" : t1.Comp) + " and " + (t2.Comp == "" ? "the assembly" : t2.Comp) + ")");
+            foreach (AsmEnd e in new AsmEnd[] { w1, w2, t1, t2 }) if (e.Shape != "a planar face" && e.Shape != "a plane") Ctx.Fail(call + " '" + name + "': width and tab selections are planar faces or planes; " + e.Shape + " is not");
+            return Make(doc, call, "width", name, t1, w1, (int)SolidWorks.Interop.swconst.swMateType_e.swMateWIDTH, md =>
+            {
+                IWidthMateFeatureData d = (IWidthMateFeatureData)md;
+                d.WidthSelection = Wrap(w1.Entity, w2.Entity); d.TabSelection = Wrap(t1.Entity, t2.Entity);
+                d.ConstraintType = (int)SolidWorks.Interop.swconst.swMateWidthOptions_e.swMateWidth_Centered;
+            }, null, 0, false);
+        }
+
+        // Profile Center (PROBES P99): two planar faces face to face (flip: true, facing the same way), their outlines centred on each
+        // other: a rectangle on a rectangle also lines up the edges, so the component is fully placed in one mate; a round profile still
+        // turns unless lockRotation. offset: a gap between the faces in mm.
+        public static IFeature ProfileCenter(string name, object a, object b, double offset = 0, bool lockRotation = false, bool flip = false)
+        {
+            const string call = "Asm.ProfileCenter"; IModelDoc2 doc = AsmWrite(call); CheckName(doc, name, "mate");
+            if (offset < 0) Ctx.Fail(call + " '" + name + "': the offset is a gap of 0 mm or more, not " + Ctx.N(offset) + "; flip: true turns the alignment");
+            AsmEnd ea = End(doc, a, "first", call), eb = End(doc, b, "second", call);
+            if (ea.Shape != "a planar face" || eb.Shape != "a planar face") Ctx.Fail(call + " '" + name + "': a profile center mate takes two planar faces whose outlines are a rectangle or a circle; " + ea.Shape + " and " + eb.Shape + " given");
+            int al = (int)(flip ? SolidWorks.Interop.swconst.swMateAlign_e.swMateAlignALIGNED : SolidWorks.Interop.swconst.swMateAlign_e.swMateAlignANTI_ALIGNED);
+            return Make(doc, call, lockRotation ? "locked profile center" : "profile center", name, ea, eb, (int)SolidWorks.Interop.swconst.swMateType_e.swMatePROFILECENTER, md =>
+            {
+                IProfileCenterMateFeatureData d = (IProfileCenterMateFeatureData)md;
+                d.EntitiesToMate = Wrap(ea.Entity, eb.Entity); d.MateAlignment = al; d.LockRotation = lockRotation; d.OffsetDistance = offset / 1000.0;
+            }, null, 0, false);
+        }
+
+        // Symmetric (PROBES P99): two faces, edges or points held mirror images of each other about a plane (a datum or planar face of a
+        // third component, or an assembly plane). Two component planes were refused by SOLIDWORKS: give the faces they stand for.
+        public static IFeature Symmetric(string name, object a, object b, object plane)
+        {
+            const string call = "Asm.Symmetric"; IModelDoc2 doc = AsmWrite(call); CheckName(doc, name, "mate");
+            AsmEnd ea = End(doc, a, "first", call), eb = End(doc, b, "second", call), ep = End(doc, plane, "symmetry plane", call);
+            if (ea.End == "plane" && eb.End == "plane") Ctx.Fail(call + " '" + name + "': SOLIDWORKS makes no symmetric mate from two component planes (PROBES P99); give the faces, edges or points that are to mirror each other");
+            if (ep.Shape != "a plane" && ep.Shape != "a planar face") Ctx.Fail(call + " '" + name + "': the symmetry plane must be a plane or planar face, not " + ep.Shape);
+            AsmEnd other = !string.Equals(ea.Comp, eb.Comp, StringComparison.OrdinalIgnoreCase) ? eb : ep;
+            AsmEnd keep = eb; IFeature f = Make(doc, call, "symmetric", name, ea, other, (int)SolidWorks.Interop.swconst.swMateType_e.swMateSYMMETRIC, md =>
+            {
+                ISymmetricMateFeatureData d = (ISymmetricMateFeatureData)md;
+                d.SymmetryPlane = ep.Entity; d.EntitiesToMate = Wrap(ea.Entity, keep.Entity); d.MateAlignment = Aligned(false);
+            }, null, 0, false);
+            Ctx.Print("  about " + (ep.Comp == "" ? "the assembly's " + ep.Datum : ep.Comp + " " + ep.Datum) + ".");
+            return f;
+        }
+
+        // A distance mate that allows a range (PROBES P99: IsAdvancedMate with MinimumDistance and MaximumDistance; SOLIDWORKS names it
+        // LimitDistance and keeps the range in the mate, D1 being the distance it starts at). A drawer, a slide: min <= mm <= max.
+        public static IFeature DistanceLimit(string name, object a, object b, double mm, double min, double max, bool flip = false)
+        {
+            const string call = "Asm.DistanceLimit"; IModelDoc2 doc = AsmWrite(call); CheckName(doc, name, "mate");
+            if (!(min >= 0) || !(max > min) || mm < min || mm > max) Ctx.Fail(call + " '" + name + "': give 0 <= min < max and min <= mm <= max (mm " + Ctx.N(mm) + ", min " + Ctx.N(min) + ", max " + Ctx.N(max) + ")");
+            AsmEnd ea = End(doc, a, "first", call), eb = End(doc, b, "second", call); int al = Aligned(false);
+            return Make(doc, call, "distance limit", name, ea, eb, (int)SolidWorks.Interop.swconst.swMateType_e.swMateDISTANCE, md =>
+            {
+                IDistanceMateFeatureData d = (IDistanceMateFeatureData)md;
+                d.EntitiesToMate = Wrap(ea.Entity, eb.Entity); d.MateAlignment = al; d.FlipDimension = flip;
+                d.IsAdvancedMate = true; d.Distance = mm / 1000.0; d.MinimumDistance = min / 1000.0; d.MaximumDistance = max / 1000.0;
+            }, null, mm, false);
+        }
+
+        // An angle mate that allows a range (LimitAngle; a lid, a hinge stop): min <= deg <= max, in degrees.
+        public static IFeature AngleLimit(string name, object a, object b, double deg, double min, double max, bool flip = false)
+        {
+            const string call = "Asm.AngleLimit"; IModelDoc2 doc = AsmWrite(call); CheckName(doc, name, "mate");
+            if (!(min >= 0) || !(max > min) || max > 360 || deg < min || deg > max) Ctx.Fail(call + " '" + name + "': give 0 <= min < max <= 360 and min <= deg <= max (deg " + Ctx.N(deg) + ", min " + Ctx.N(min) + ", max " + Ctx.N(max) + ")");
+            AsmEnd ea = End(doc, a, "first", call), eb = End(doc, b, "second", call); int al = Aligned(false);
+            return Make(doc, call, "angle limit", name, ea, eb, (int)SolidWorks.Interop.swconst.swMateType_e.swMateANGLE, md =>
+            {
+                IAngleMateFeatureData d = (IAngleMateFeatureData)md;
+                d.EntitiesToMate = Wrap(ea.Entity, eb.Entity); d.MateAlignment = al; d.FlipDimension = flip;
+                d.IsAdvancedMate = true; d.Angle = deg * Math.PI / 180.0; d.MinimumAngle = min * Math.PI / 180.0; d.MaximumAngle = max * Math.PI / 180.0;
+            }, null, deg, true);
+        }
+
         // Two components held as they are now (ILockMateFeatureData has EntitiesToMate only, given the two components: probe P78).
         // compA, compB: Asm.Comp(...), an IComponent2 or a component name.
         public static IFeature Lock(string name, object compA, object compB)
@@ -1065,7 +1172,7 @@ namespace SwLib
                 {
                     string q = em.get_Equation(i), l, rh; if (!Par.SplitEquation(q, out l, out rh)) continue;
                     if (string.Equals(l, own, StringComparison.OrdinalIgnoreCase) || l.StartsWith(own + "@", StringComparison.OrdinalIgnoreCase)) continue;   // its own link: DropLinks
-                    string bare = rh ?? ""; int cm = bare.IndexOf('\''); if (cm >= 0) bare = bare.Substring(0, cm);   // not its comment
+                    string bare = rh ?? ""; int cm = Par.CommentAt(bare); if (cm >= 0) bare = bare.Substring(0, cm);   // not its comment
                     if (use.IsMatch(bare)) users.Add(q.Trim());
                 }
             }

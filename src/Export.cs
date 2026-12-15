@@ -93,14 +93,16 @@ namespace SwMcp
         {
             ISldWorks app = Sw.App; IModelDoc2 doc = Sw.RequireDoc(); int type = doc.GetType();
             string path = A.S(a, "path", "").Trim(); string ext = Path.GetExtension(path).TrimStart('.').ToLowerInvariant();
-            // 4.13 (M15): a bare file name goes beside the delivered part, in its project's folder inside the project folder: plasma\
-            // (flat DXF, bend list) or fea\ (STEP for the analysis run); the folder is made when the project's folder exists. A full
-            // path works as always.
+            // 4.13 (M15): a bare file name goes beside the delivered part, in its project's folder inside the project folder: cnc\ (the
+            // router: a cut list, and panel DXFs written per body with bodies or per_body), plasma\ (flat DXF, bend list, other DXF and
+            // DWG) or fea\ (STEP for the analysis run); the folder is made when the project's folder exists. A full path works as always.
             string projectNote = null;
+            string table = A.S(a, "table", "").Trim().ToLowerInvariant();
             if (path != "" && path.IndexOfAny(new[] { '\\', '/', ':' }) < 0)
             {
-                string sub = ext == "dxf" || ext == "dwg" || ext == "csv" ? "plasma" : ext == "step" || ext == "stp" ? "fea" : null;
-                if (sub == null) return ToolResult.Error("A bare file name goes to the delivered part's project folder for .dxf, .dwg and .csv (plasma\\) and .step (fea\\) only; give a full path for ." + ext + ". Nothing was written.");
+                bool router = table == "cutlist" || ((ext == "dxf" || ext == "dwg") && (A.L(a, "bodies").Count > 0 || A.B(a, "per_body", false)));
+                string sub = router ? "cnc" : ext == "dxf" || ext == "dwg" || ext == "csv" ? "plasma" : ext == "step" || ext == "stp" ? "fea" : null;
+                if (sub == null) return ToolResult.Error("A bare file name goes to the delivered part's project folder for .dxf, .dwg and .csv (plasma\\; cnc\\ for a cut list and for panel DXFs with bodies or per_body) and .step (fea\\) only; give a full path for ." + ext + ". Nothing was written.");
                 string dp = doc.GetPathName();
                 if (string.IsNullOrEmpty(dp) || HostConfig.ProjectRelative(dp) == null)
                     return ToolResult.Error("A bare file name (" + path + ") goes beside the delivered part in the project folder " + HostConfig.ProjectRoot + ", and " + doc.GetTitle() + " is " + (string.IsNullOrEmpty(dp) ? "not saved" : "at " + dp + ", not in the project folder") +
@@ -111,8 +113,7 @@ namespace SwMcp
             }
             if (path == "" || !Path.IsPathRooted(path)) return ToolResult.Error("path must be a full path such as " + Session.WorkDir + "\\part.step, or a bare file name for the delivered part's project folder.");
             if (Array.IndexOf(new string[] { "step", "stp", "stl", "3mf", "x_t", "igs", "iges", "pdf", "dxf", "dwg", "png", "csv" }, ext) < 0) return ToolResult.Error("Unsupported extension ." + ext + ".");
-            string table = A.S(a, "table", "").Trim().ToLowerInvariant();
-            if (ext == "csv" && table != "bends" && table != "cutlist") return ToolResult.Error("A .csv export is a table: pass table \"bends\" (the bend list of a sheet-metal part, N4) or table \"cutlist\" (the panels of a multibody part, W3). Nothing was written.");
+            if (ext == "csv" && table != "bends" && table != "cutlist") return ToolResult.Error("A .csv export is a table: pass table \"bends\" (the bend list of a sheet-metal part) or table \"cutlist\" (the panels of a multibody part). Nothing was written.");
             if (table != "" && ext != "csv") return ToolResult.Error("table is for .csv paths. Nothing was written.");
             string dxfUnits = A.S(a, "units", "mm").Trim().ToLowerInvariant();
             if (dxfUnits != "mm" && dxfUnits != "in") return ToolResult.Error("units is \"mm\" or \"in\". Nothing was written.");
@@ -153,6 +154,7 @@ namespace SwMcp
                 if (!Session.Created.Contains(path) && !Session.InWorkDir(path)) return ToolResult.Error("File exists and was not written by this server: " + path + ". sw_export only replaces files it wrote itself or files in " + Session.WorkDir + ". Nothing was written; choose another name.");
             }
             string dir = Path.GetDirectoryName(path); if (!Directory.Exists(dir)) return ToolResult.Error("Folder does not exist: " + dir);
+            string notInRoots = HostConfig.WriteRootRefusal(path); if (notInRoots != null) return ToolResult.Error(notInRoots);
             // SOLIDWORKS writes to a local folder first; network and shared folders are reached with a plain file copy afterwards.
             string stage = Path.Combine(Path.GetTempPath(), "sw-mcp-export"); Directory.CreateDirectory(stage);
             string local = Path.Combine(stage, Path.GetFileName(path)); if (File.Exists(local)) File.Delete(local);
@@ -211,8 +213,12 @@ namespace SwMcp
                 {
                     string why; IFace2 f = PickFace(doc, A.Doubles(a, "dxf_normal"), out why);
                     if (f == null) return ToolResult.Error("No planar face found" + (A.Doubles(a, "dxf_normal") != null ? " facing dxf_normal" : "") + ".");
-                    double[] fb = f.GetBox() as double[]; List<double> dims = new List<double>(); dims.Add((fb[3] - fb[0]) * 1000); dims.Add((fb[4] - fb[1]) * 1000); dims.Add((fb[5] - fb[2]) * 1000); dims.Sort(); expectDims = new double[] { dims[2], dims[1] };
-                    expect = "face bounding box " + Measure.N(dims[2]) + " x " + Measure.N(dims[1]) + " mm";
+                    double[] fb = f.GetBox() as double[];
+                    if (fb != null && fb.Length >= 6) // no box (degenerate face): the file is written and checked without the size comparison
+                    {
+                        List<double> dims = new List<double>(); dims.Add((fb[3] - fb[0]) * 1000); dims.Add((fb[4] - fb[1]) * 1000); dims.Add((fb[5] - fb[2]) * 1000); dims.Sort(); expectDims = new double[] { dims[2], dims[1] };
+                        expect = "face bounding box " + Measure.N(dims[2]) + " x " + Measure.N(dims[1]) + " mm";
+                    }
                     doc.ClearSelection2(true); ((IEntity)f).Select4(false, null);
                     ok = part.ExportToDWG2(local, model, 2, true, null, false, false, 0, null); doc.ClearSelection2(true);
                     sb.Append("Mode: outline of the " + why + ".\n");
@@ -228,7 +234,7 @@ namespace SwMcp
                     {
                         string set = ExSetExportCs(doc, csName ?? "", changed);
                         if (set == null) return ToolResult.Error("SOLIDWORKS did not take '" + (csName ?? "") + "' as the document's export coordinate system (options " + ExCsPref134 + " and " + ExCsPref16 + " read back " +
-                            ExDocPref(doc, ExCsPref134) + " / " + ExDocPref(doc, ExCsPref16) + "; docs/PROBES.md P26). Nothing was written.");
+                            ExDocPref(doc, ExCsPref134) + " / " + ExDocPref(doc, ExCsPref16) + "). Nothing was written.");
                         sb.Append("Coordinate system: " + (csName != null ? csName + " (" + ExCsText(csAxes) + ")" + (csTrim == null ? ", the default for ." + ext + " when the document has one" : "")
                             : "model" + (csModel ? "" : csDefault ? " (the document has no coordinate system named Print)" : " (the default for ." + ext + ")")) + (set != "" ? "; " + set : "") + ".\n");
                     }
@@ -383,6 +389,7 @@ namespace SwMcp
             if (each) foreach (CutPanel p in pick) files.Add(ExBodyFile(path, p.Name)); else files.Add(path);
             bool overwrite = A.B(a, "overwrite", false);
             string dir = Path.GetDirectoryName(path); if (!Directory.Exists(dir)) return ToolResult.Error("Folder does not exist: " + dir);
+            string notInRoots = HostConfig.WriteRootRefusal(path); if (notInRoots != null) return ToolResult.Error(notInRoots);
             foreach (string f in files)
             {
                 string no = ExWriteRefusal(f, overwrite) ?? (dxf ? ExWriteRefusal(Path.ChangeExtension(f, null) + ".holes.csv", overwrite) : null);
@@ -471,7 +478,7 @@ namespace SwMcp
                 if (csApplies)
                 {
                     string set = ExSetExportCs(doc, csName ?? "", changed);
-                    if (set == null) { sb.Append("SOLIDWORKS did not take '" + (csName ?? "") + "' as the document's export coordinate system (docs/PROBES.md P26).\n"); return false; }
+                    if (set == null) { sb.Append("SOLIDWORKS did not take '" + (csName ?? "") + "' as the document's export coordinate system.\n"); return false; }
                     sb.Append("Coordinate system: " + (csName != null ? csName + " (" + ExCsText(csAxes) + ")" : "model") + (set != "" ? "; " + set : "") + ".\n");
                 }
                 doc.ClearSelection2(true); int sel = 0;

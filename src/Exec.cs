@@ -767,7 +767,9 @@ public static class __Script {
                 if (!SwLib.Par.SplitEquation(now[i], out l, out r) || !beforeAt.TryGetValue(l, out at) || !seen.Add(l)) { if (!before.Exists(x => Measure.EqKey(x) == Measure.EqKey(now[i]))) added.Add(i); continue; }
                 if (Measure.EqKey(now[i]) == Measure.EqKey(before[at])) continue;
                 try { em.set_Equation(i, before[at]); } catch { }
-                if (em.get_Equation(i) == before[at]) rewritten++; else failed.Add(before[at]);
+                // read back as SOLIDWORKS means it: it rewrites the spacing around '=' (Measure.EqKey), so a plain compare would call a good restore refused
+                string back = null; try { back = em.get_Equation(i); } catch { }
+                if (back != null && Measure.EqKey(back) == Measure.EqKey(before[at])) rewritten++; else failed.Add(before[at]);
             }
             for (int k = added.Count - 1; k >= 0; k--) { try { if (em.Delete(added[k]) >= 0) deleted++; } catch { } } // links to new features go before they do
             List<string> cur = Measure.Equations(doc) ?? new List<string>();

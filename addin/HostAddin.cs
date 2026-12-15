@@ -141,12 +141,40 @@ namespace SwMcpHost
             return HostJson.Write(d);
         }
 
+        // The folder src/Exec.cs CompileScript writes to: %TEMP%\sw-mcp-scripts of this Windows user. SOLIDWORKS and sw-mcp.exe run as
+        // the same user, so it is the same folder; the long-name form is compared, since one process may see an 8.3 short name. Only a
+        // .dll directly in it is loaded: a caller cannot hand the host an assembly from anywhere else on disk. Defence in depth, not a
+        // boundary: sw_exec runs any C# by design (README, Security).
+        static string ScriptDir() { return Path.Combine(Path.GetTempPath(), "sw-mcp-scripts"); }
+
+        static bool InScriptDir(string dll)
+        {
+            try
+            {
+                string dir = Path.GetDirectoryName(Path.GetFullPath(dll));
+                return string.Equals(LongPath(dir).TrimEnd('\\'), LongPath(Path.GetFullPath(ScriptDir())).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(Path.GetExtension(dll), ".dll", StringComparison.OrdinalIgnoreCase);
+            }
+            catch { return false; }
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern int GetLongPathName(string shortPath, System.Text.StringBuilder longPath, int size);
+
+        static string LongPath(string p)
+        {
+            System.Text.StringBuilder sb = new System.Text.StringBuilder(1024);
+            int n = GetLongPathName(p, sb, sb.Capacity);
+            return n > 0 && n < sb.Capacity ? sb.ToString() : p;
+        }
+
         [HandleProcessCorruptedStateExceptions, SecurityCritical]
         string DoRun(string dll, string requestJson)
         {
             Stopwatch w = Stopwatch.StartNew();
             Dictionary<string, object> req = HostJson.Read(requestJson);
             if (string.IsNullOrEmpty(dll) || !Path.IsPathRooted(dll) || !File.Exists(dll)) return Err("the script assembly was not found: " + dll + ". Nothing was run.", false);
+            if (!InScriptDir(dll)) return Err("the script assembly " + dll + " is not in " + ScriptDir() + ", where sw-mcp compiles scripts; the host loads nothing else. Nothing was run.", false);
             object a = app; ISldWorks sw = a as ISldWorks;
             if (a != null && sw == null) return Err("the object SOLIDWORKS handed to the add-in is not an ISldWorks. Nothing was run.", false);
             object doc = null; string title = ""; bool sketchBefore = false;

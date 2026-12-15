@@ -141,6 +141,14 @@ namespace SwMcp
             catch (Exception e) { if (Sw.LooksDead(e) || Sw.ServerFault(e)) throw; return "\nWARNING: the document's units could not be read (" + Sw.Describe(e) + "); the library's parameters assume mm."; }
         }
 
+        // The same open document: the same object, or the same title and file (two open documents may share a title, 2026-12-12).
+        internal static bool SameDoc(IModelDoc2 a, IModelDoc2 b)
+        {
+            if (a == null || b == null) return false;
+            if (object.ReferenceEquals(a, b)) return true;
+            return a.GetTitle() == b.GetTitle() && a.GetPathName() == b.GetPathName();
+        }
+
         public static bool InWorkDir(string path) { return CreatedSet.Key(path).StartsWith(CreatedSet.Key(WorkDir).TrimEnd('\\') + "\\", StringComparison.Ordinal); }
 
         // Tools that change the active document refuse a document the server did not create, unless the user said so.
@@ -222,7 +230,7 @@ namespace SwMcp
             int kept = KeepPurposeNames(asmDoc);
             if (!asmDoc.Save3(1, ref e0, ref w0))
             {
-                fail = "SOLIDWORKS refused to save " + refused.Count + " changed part(s) of " + asmTitle + " while it is open (PROBES P93), and saving the assembly itself failed too (error " +
+                fail = "SOLIDWORKS refused to save " + refused.Count + " changed part(s) of " + asmTitle + " while it is open, and saving the assembly itself failed too (error " +
                     (Enum.GetName(typeof(swFileSaveError_e), e0) ?? e0.ToString()) + "), so it was not closed. Nothing else was done.";
                 return null;
             }
@@ -233,10 +241,11 @@ namespace SwMcp
                 try { if (!was) pd.Visible = true; app.ActivateDoc3(pd.GetPathName(), false, DontRebuildOnActivation, ref err); } catch (Exception e) { if (Sw.LooksDead(e) || Sw.ServerFault(e)) throw; }
                 shown.Add(new KeyValuePair<IModelDoc2, bool>(pd, was));
             }
-            try { app.CloseDoc(asmTitle); } catch (Exception e) { if (Sw.LooksDead(e) || Sw.ServerFault(e)) throw; }
+            // by path: another open document may share the title, and CloseDoc closes that file only (2026-12-12, sw_session close)
+            try { app.CloseDoc(asmPath != "" ? asmPath : asmTitle); } catch (Exception e) { if (Sw.LooksDead(e) || Sw.ServerFault(e)) throw; }
             if (app.GetOpenDocumentByName(asmPath) != null)
             {
-                fail = "SOLIDWORKS refused to save " + refused.Count + " changed part(s) of " + asmTitle + " while it is open (PROBES P93), and the assembly did not close (CloseDoc), so they could not be saved. The assembly itself was saved.";
+                fail = "SOLIDWORKS refused to save " + refused.Count + " changed part(s) of " + asmTitle + " while it is open, and the assembly did not close (CloseDoc), so they could not be saved. The assembly itself was saved.";
                 return null;
             }
             foreach (KeyValuePair<IModelDoc2, bool> kv in shown)
@@ -244,7 +253,7 @@ namespace SwMcp
                 string pp = ""; try { pp = kv.Key.GetPathName(); } catch { }
                 int e1 = 0, w1 = 0; bool ok = false;
                 try { ok = kv.Key.Save3(1, ref e1, ref w1); } catch (Exception e) { if (Sw.LooksDead(e) || Sw.ServerFault(e)) throw; }
-                if (ok) { saved.Add(pp); if (!kv.Value) { try { app.CloseDoc(kv.Key.GetTitle()); } catch { } } }
+                if (ok) { saved.Add(pp); if (!kv.Value) { try { app.CloseDoc(pp != "" ? pp : kv.Key.GetTitle()); } catch { } } }
                 else still.Add(Path.GetFileName(pp) + " (" + (Enum.GetName(typeof(swFileSaveError_e), e1) ?? e1.ToString()) + ")");
             }
             int oe = 0, ow = 0; IModelDoc2 again = null;
@@ -252,14 +261,14 @@ namespace SwMcp
             catch (Exception e) { if (Sw.LooksDead(e) || Sw.ServerFault(e)) throw; }
             if (again == null)
             {
-                fail = "The changed parts were saved with " + asmTitle + " closed (PROBES P93), but opening it again failed (OpenDoc6 error " + oe + "): open " + asmPath + " with sw_session open.";
+                fail = "The changed parts were saved with " + asmTitle + " closed, but opening it again failed (OpenDoc6 error " + oe + "): open " + asmPath + " with sw_session open.";
                 return null;
             }
             try { app.ActivateDoc3(asmPath, false, DontRebuildOnActivation, ref err); } catch { }
             Settle(again, 0, true);
             int back = PutPurposeNamesBack(again);
             if (back > 0) { int e2 = 0, w2 = 0; try { again.Save3(1, ref e2, ref w2); } catch { } }
-            if (kept > 0 || back > 0) names = ", with its components' purpose names kept (" + back + " put back from ComponentReference, PROBES P94)";
+            if (kept > 0 || back > 0) names = ", with its components' purpose names kept (" + back + " put back from ComponentReference)";
             return again;
         }
 
@@ -607,7 +616,7 @@ namespace SwMcp
             if (type == 2) return DeliverAssembly(app, a, doc);
             if (type != 1) return ToolResult.Error(title + " is " + (type == 3 ? "a drawing" : "not a part") + ": deliver copies parts and assemblies only for now (a drawing also needs the files it references). Nothing was copied.");
             if (src == "") return ToolResult.Error(title + " has never been saved: save_as it into " + WorkDir + " first, then deliver. Nothing was copied.");
-            if (SwLib.Vendor.IsVendorDoc(doc)) return ToolResult.Error("REFUSED: " + title + " is a vendor part (by its folder or its PartNo and Vendor properties); vendor files are never delivered or copied (DESIGN Y1). Whoever needs it gets it from its vendor by part number. Nothing was copied.");
+            if (SwLib.Vendor.IsVendorDoc(doc)) return ToolResult.Error("REFUSED: " + title + " is a vendor part (by its folder or its PartNo and Vendor properties); vendor files are never delivered or copied. Whoever needs it gets it from its vendor by part number. Nothing was copied.");
             if (!IsCreated(doc)) return ToolResult.Error("REFUSED: " + src + " was not created by this server; deliver copies parts this server built. Nothing was copied.");
             string arg = A.S(a, "path", "").Trim();
             if (arg == "" || !Path.IsPathRooted(arg)) return ToolResult.Error("deliver needs path: a full path in the project folder " + ProjectRoot + ", a folder ending in \\ or the file to write, such as " + ProjectRoot + "bracket\\bracket.SLDPRT. Nothing was copied.");
@@ -818,7 +827,7 @@ namespace SwMcp
                 int e1 = 0, w1 = 0; bool odStep = Changes.Writes && Delivered.InStep(dp);
                 bool odSaved = od.Save3(1, ref e1, ref w1); if (odSaved && odStep) Delivered.Keep(dp);
                 if (!odSaved) return ToolResult.Error("Saving " + dp + " failed, so nothing was delivered: error " + (Enum.GetName(typeof(swFileSaveError_e), e1) ?? e1.ToString()) + ", warning " + w1 + ". " +
-                    (e1 == (int)swFileSaveError_e.swGenericSaveError ? "SOLIDWORKS refuses to save a part whose equations changed while an assembly that uses it is open (PROBES P93): run sw_session save on the assembly (it closes the assembly, saves the parts and opens it again), then deliver. " : "") + Sw.BlockingText());
+                    (e1 == (int)swFileSaveError_e.swGenericSaveError ? "SOLIDWORKS refuses to save a part whose equations changed while an assembly that uses it is open: run sw_session save on the assembly (it closes the assembly, saves the parts and opens it again), then deliver. " : "") + Sw.BlockingText());
                 notes.Add("saved " + dp + " first");
             }
             if (doc.GetSaveFlag())
@@ -955,7 +964,7 @@ namespace SwMcp
                 }
                 finally { Sw.GuardExit(); }
             }
-            if (noSnap.Count > 0) notes.Add("no first-edit snapshot (D5b) of " + string.Join(", ", noSnap.ToArray()) + ", for the time limit: a change made to them in SOLIDWORKS is not reported as the user's when this server opens them");
+            if (noSnap.Count > 0) notes.Add("no first-edit snapshot of " + string.Join(", ", noSnap.ToArray()) + ", for the time limit: a change made to them in SOLIDWORKS is not reported as the user's when this server opens them");
             string still = ""; try { still = doc.GetPathName(); } catch { }
             if (still != "" && CreatedSet.Key(still) != CreatedSet.Key(src)) notes.Add("WARNING: the open assembly now reads as " + still + " instead of " + src);
 
@@ -1127,7 +1136,7 @@ namespace SwMcp
         // The work assembly left open after Pack and Go set its changed flag (P80): what that means and how to close it.
         static string PackFlagNote(bool packDirtied, string src)
         {
-            return packDirtied ? " SOLIDWORKS marks " + Path.GetFileName(src) + " as changed after Pack and Go although nothing in it changed (PROBES P80); its file is as saved before Pack and Go, so close it with discard true." : "";
+            return packDirtied ? " SOLIDWORKS marks " + Path.GetFileName(src) + " as changed after Pack and Go although nothing in it changed; its file is as saved before Pack and Go, so close it with discard true." : "";
         }
 
         // After a SOLIDWORKS fault inside Pack and Go: each file moved aside comes back; a file found at its name (written by the faulted
@@ -1201,7 +1210,7 @@ namespace SwMcp
                 case "list":
                     {
                         object[] docs = app.GetDocuments() as object[]; IModelDoc2 act = app.ActiveDoc as IModelDoc2; sb.Append("Open documents: " + (docs == null ? 0 : docs.Length) + "\n");
-                        if (docs != null) foreach (object o in docs) { IModelDoc2 d = (IModelDoc2)o; sb.Append((act != null && act.GetTitle() == d.GetTitle() ? "  * " : "    ") + d.GetTitle() + " (" + Measure.TypeName(d.GetType()) + (d.GetSaveFlag() ? ", unsaved changes" : "") + (d.IsOpenedReadOnly() ? ", read-only" : "") + ") " + d.GetPathName() + "\n"); }
+                        if (docs != null) foreach (object o in docs) { IModelDoc2 d = (IModelDoc2)o; sb.Append((SameDoc(act, d) ? "  * " : "    ") + d.GetTitle() + " (" + Measure.TypeName(d.GetType()) + (d.GetSaveFlag() ? ", unsaved changes" : "") + (d.IsOpenedReadOnly() ? ", read-only" : "") + ") " + d.GetPathName() + "\n"); }
                         return new ToolResult().Text(sb.ToString());
                     }
                 case "open":
@@ -1223,7 +1232,7 @@ namespace SwMcp
                         if (doc.GetType() == 2 && mine && !isRo)
                         {
                             int back = PutPurposeNamesBack(doc);
-                            if (back > 0) namesNote = "\n" + back + " component(s) given their purpose names again from ComponentReference (SOLIDWORKS resets them to file names on open, PROBES P94); not saved yet.";
+                            if (back > 0) namesNote = "\n" + back + " component(s) given their purpose names again from ComponentReference (SOLIDWORKS resets them to file names on open); not saved yet.";
                         }
                         return new ToolResult().Text("Opened" + roNote + (warn != 0 ? " (warning " + (Enum.GetName(typeof(swFileLoadWarning_e), warn) ?? warn.ToString()) + ")" : "") + ActivateNote(e2) + ": " + Measure.Describe(Measure.Take(doc)) + namesNote);
                     }
@@ -1270,7 +1279,7 @@ namespace SwMcp
                         {
                             bool aro = false; try { aro = doc.IsOpenedReadOnly(); } catch { }
                             int back = aro ? 0 : PutPurposeNamesBack(doc);
-                            if (back > 0) actNames = "\n" + back + " component(s) given their purpose names again from ComponentReference (SOLIDWORKS resets them to file names when the assembly is opened or made active again, PROBES P94).";
+                            if (back > 0) actNames = "\n" + back + " component(s) given their purpose names again from ComponentReference (SOLIDWORKS resets them to file names when the assembly is opened or made active again).";
                         }
                         return new ToolResult().Text("Active" + ActivateNote(err) + (twin ? " (by path: " + want + ")" : "") + ": " + Measure.Describe(Measure.Take(doc)) + actNames);
                     }
@@ -1312,7 +1321,7 @@ namespace SwMcp
                         doc = Sw.RequireDoc(); string path = A.S(a, "path", ""); if (path == "" || !Path.IsPathRooted(path)) return ToolResult.Error("path must be a full path.");
                         int want = doc.GetType(), got = DocType(path); if (got != want) return ToolResult.Error("The extension does not match a " + Measure.TypeName(want) + " (use sw_export for STEP, DXF, PDF and the like).");
                         if (SwLib.Vendor.IsVendorFile(path) && !SwLib.Vendor.IsConvertedPath(path))
-                            return ToolResult.Error("REFUSED: " + path + " is in the vendor library (" + SwLib.Vendor.Root + "), which this server reads and never writes (DESIGN Y1). A vendor STEP converted to a part goes to " + SwLib.Vendor.ConvertedDir + ". Nothing was written.");
+                            return ToolResult.Error("REFUSED: " + path + " is in the vendor library (" + SwLib.Vendor.Root + "), which this server reads and never writes. A vendor STEP converted to a part goes to " + SwLib.Vendor.ConvertedDir + ". Nothing was written.");
                         // Missing folders inside the work folder or the project folder are made, as sw_render save_to makes them
                         // (reported 2026-12-14: save_as refused a new project folder in the work folder). Made only once every refusal below has passed.
                         List<string> saveAsDirs = new List<string>(); string saveAsBad = MissingFolders(Path.GetDirectoryName(path), true, saveAsDirs);
@@ -1324,6 +1333,7 @@ namespace SwMcp
                         if (existed && !Created.Contains(path) && !A.B(a, "user_file_ok", false)) return ToolResult.Error("File exists and was not created by this server: " + path + ". Nothing was written. Choose another name, or pass user_file_ok true only if the user asked for this file to be replaced.");
                         // a delivered file changed in the project folder since (Delivered, review 2026-12-12) is the user's edit, as deliver treats it
                         if (existed && Delivered.Changed(path) && !A.B(a, "user_file_ok", false)) return ToolResult.Error(ChangedRefusal(path, "choose another name. Nothing was written. Pass user_file_ok true only if the user asked for this file to be replaced."));
+                        string notInRoots = HostConfig.WriteRootRefusal(path); if (notInRoots != null) return ToolResult.Error(notInRoots);
                         bool copy = A.B(a, "copy", false);
                         if (!A.B(a, "user_file_ok", false)) { string dr = DirtyUserReferences(app, doc); if (dr != null) return ToolResult.Error(dr); }
                         Dictionary<string, string> disk = DiskStamps(app); // the user's files on disk, to notice one written along with this save
@@ -1347,7 +1357,7 @@ namespace SwMcp
                 case "save":
                     {
                         doc = Sw.RequireDoc(); string path = doc.GetPathName(); if (path == "") return ToolResult.Error("This document has never been saved; use save_as with a path.");
-                        if (SwLib.Vendor.IsVendorFile(path)) return ToolResult.Error("REFUSED: " + path + " is a vendor file (" + (SwLib.Vendor.IsConvertedPath(path) ? "converted into " + SwLib.Vendor.ConvertedDir : "in the vendor library " + SwLib.Vendor.Root) + "); vendor files are read and inserted, never saved (DESIGN Y1). Nothing was written.");
+                        if (SwLib.Vendor.IsVendorFile(path)) return ToolResult.Error("REFUSED: " + path + " is a vendor file (" + (SwLib.Vendor.IsConvertedPath(path) ? "converted into " + SwLib.Vendor.ConvertedDir : "in the vendor library " + SwLib.Vendor.Root) + "); vendor files are read and inserted, never saved. Nothing was written.");
                         bool userOk = A.B(a, "user_file_ok", false);
                         if (!Created.Contains(path) && !userOk) return ToolResult.Error(path + " was not created by this server. Saving would overwrite the user's file: use save_as with a new name, or pass user_file_ok true only if the user asked for this file to be saved.");
                         if (!userOk) { string dr = DirtyUserReferences(app, doc); if (dr != null) return ToolResult.Error(dr); }
@@ -1376,7 +1386,7 @@ namespace SwMcp
                                 return ToolResult.Error(fail + (withIt.Count > 0 ? " Saved: " + string.Join(", ", withIt.ToArray()) + "." : "") +
                                     (notSaved.Count > 0 ? " NOT SAVED (still open in their own windows, changes kept): " + string.Join(", ", notSaved.ToArray()) + "." : ""));
                             doc = again;
-                            reopened = " SOLIDWORKS refuses to save a part whose equations changed while an assembly that uses it is open (PROBES P93), so the assembly was saved and closed, " +
+                            reopened = " SOLIDWORKS refuses to save a part whose equations changed while an assembly that uses it is open, so the assembly was saved and closed, " +
                                 (late.Count > 0 ? string.Join(", ", late.Select(x => Path.GetFileName(x)).ToArray()) + " saved, " : "") + "and the assembly opened again" + names + ".";
                         }
                         int err = 0, warn = 0; bool ok = doc.Save3(1, ref err, ref warn);

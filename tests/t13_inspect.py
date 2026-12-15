@@ -216,7 +216,7 @@ STEPS = [
     ("sw_inspect", {"sections": ["sketch"], "feature": "l_profile", "detail": "adopt"}),
     ("expect_error", False),
     ("expect", "Sketch 'L profile' (2D, on Front Plane"),
-    ("expect", "adopt (D8, read only"),
+    ("expect", "adopt (read only"),
     ("expect", "(c) contours from the end-point graph: "),
     ("sw_inspect", {"sections": ["sketch"], "feature": "profile", "detail": "adopt"}),
     ("expect_error", True),

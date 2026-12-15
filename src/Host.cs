@@ -183,7 +183,7 @@ namespace SwMcp
         // A process that is (or cannot be shown not to be) SOLIDWORKS.
         static bool IsSolidWorks(int pid)
         {
-            try { return string.Equals(Process.GetProcessById(pid).ProcessName, "SLDWORKS", StringComparison.OrdinalIgnoreCase); }
+            try { using (Process p = Process.GetProcessById(pid)) return string.Equals(p.ProcessName, "SLDWORKS", StringComparison.OrdinalIgnoreCase); }
             catch (ArgumentException) { return false; } // no such process: Find reports it
             catch { return true; }
         }

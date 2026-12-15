@@ -89,8 +89,8 @@ namespace SwMcp
             // sw-mcp.exe crashinfo [SolidWorksPerformance.log]: the crash block this server would report (offline check of the parser).
             if (args.Length >= 1 && args[0] == "crashinfo") { Console.WriteLine(Sw.CrashLines(args.Length >= 2 ? args[1] : null)); return 0; }
             if (args.Length >= 1 && args[0] == "tools") { foreach (Tool t in tools) Console.WriteLine(t.Name + ": " + t.Description + "\n"); return 0; }
-            // sw-mcp.exe serve-http [--port 8766] [--bind 0.0.0.0]: the same tools over MCP's streamable HTTP, for clients on other machines
-            // (src/Http.cs; started at logon by start-http.ps1).
+            // sw-mcp.exe serve-http [--port 8766] [--bind 127.0.0.1]: the same tools over MCP's streamable HTTP; --bind 0.0.0.0 (or
+            // SWMCP_HTTP_BIND) for clients on other machines (src/Http.cs; started at logon by start-http.ps1).
             if (args.Length >= 1 && args[0] == "serve-http") return HttpServer.Run(tools, args, hostLine);
             // sw-mcp.exe compile <code-file> [members-file]: compile a script with sw_exec's wrapper and print the DLL path (offline checks).
             if (args.Length >= 2 && args[0] == "compile")
@@ -177,7 +177,8 @@ namespace SwMcp
             Tool tool = tools.Find(delegate(Tool t) { return t.Name == name; });
             if (tool == null) return ToolResult.Error("unknown tool " + name);
             string unknown = UnknownArgs(tool, args); if (unknown != null) return ToolResult.Error(unknown);
-            // One driver at a time across every sw-mcp process on this VM (src/Driver.cs).
+            string locked = LockedFlag(tool, args); if (locked != null) { Log(name + " refused: locked flag"); return ToolResult.Error(locked); }
+            // One driver at a time across every sw-mcp process on this machine (src/Driver.cs).
             string busy = Driver.Enter(name, client); if (busy != null) { Log(name + " BUSY"); return ToolResult.Error(busy); }
             DateTime t0 = DateTime.Now; ToolResult res;
             try
@@ -205,6 +206,17 @@ namespace SwMcp
             if (bad.Count == 0) return null;
             return tool.Name + " has no argument " + string.Join(", ", bad.ToArray()) + ", so nothing was done. Its arguments are: " +
                 (props.Count == 0 ? "none" : string.Join(", ", new List<string>(props.Keys).ToArray())) + ".";
+        }
+
+        // sw-mcp.json locked_flags (HostConfig.LockedFlags, empty by default): a call that sets a locked flag true is refused before
+        // anything runs, whether or not the call would have needed it.
+        static string LockedFlag(Tool tool, Dictionary<string, object> args)
+        {
+            foreach (string f in HostConfig.LockedFlags)
+                if (A.B(args, f, false))
+                    return "REFUSED: " + f + " is locked on this host (locked_flags in " + HostConfig.ConfigPath + "), so " + tool.Name + " does not take it. Nothing was run. " +
+                        "Do the work without it (on a copy, with the in-process host loaded, or without the restore), or tell the user: only the user changes that file.";
+            return null;
         }
 
         static Dictionary<string, object> Ok(object id, object result)
@@ -263,6 +275,8 @@ namespace SwMcp
         // (2026-12-11, the user at the SOLIDWORKS machine): with a sketch 'Base profile' open in the UI, three sw_inspect and two sw_render calls ran,
         // the sketch read the same before and after, and SOLIDWORKS stayed up.
         static readonly HashSet<string> Allowed = MakeAllowed();
+        // The same tools as Allowed, for the texts that name them (Tools.Instructions, the refusal, sw_status).
+        public const string AllowedText = "sw_status, sw_dialog, sw_inspect, sw_render, sw_guide and sw_api_docs";
         static HashSet<string> MakeAllowed()
         {
             HashSet<string> s = new HashSet<string>(new string[] { "sw_status", "sw_dialog", "sw_guide", "sw_api_docs", "sw_inspect", "sw_render" });
@@ -273,7 +287,7 @@ namespace SwMcp
             return s;
         }
 
-        const string Tail = "A sketch or PropertyManager page open in SOLIDWORKS is the user's: no tool closes or changes it. sw_status and sw_dialog still work.";
+        const string Tail = "A sketch or PropertyManager page open in SOLIDWORKS is the user's: no tool closes or changes it. " + AllowedText + " still work.";
 
         class Hit { public string Text, Log; public override string ToString() { return Text; } }
 
@@ -365,7 +379,7 @@ namespace SwMcp
                 try { name = ((SW.IFeature)sk).Name; } catch { }
                 try { status = Measure.ConstraintName(sk.GetConstrainedStatus()).Replace('-', ' ').ToUpperInvariant(); } catch { }
                 try { title = d.GetTitle(); } catch { }
-                sb.Append("SKETCH OPEN FOR EDITING: '" + name + "' (" + status + ") in " + title + ". Every tool except sw_status and sw_dialog refuses until it is closed: the sketch is the user's.\n");
+                sb.Append("SKETCH OPEN FOR EDITING: '" + name + "' (" + status + ") in " + title + ". Until it is closed only " + AllowedText + " run; every other tool refuses: the sketch is the user's.\n");
             }
             return sb.ToString();
         }

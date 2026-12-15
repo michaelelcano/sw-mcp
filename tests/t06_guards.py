@@ -9,6 +9,7 @@ RO = ntpath.join(DIR, "guard_ro.SLDPRT")      # opened read-only (default for fi
 RW = ntpath.join(DIR, "guard_rw.SLDPRT")      # opened for editing, to check the on-disk change report
 JUNK_PRT = ntpath.join(DIR, "existing.SLDPRT")  # an existing file the server did not write
 JUNK_STEP = ntpath.join(DIR, "existing.step")
+host.require(SRC, "tests/t01_build_part.py")
 if host.WINDOWS:
     os.makedirs(DIR, exist_ok=True)
     for p in (RO, RW):

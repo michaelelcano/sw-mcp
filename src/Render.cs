@@ -23,7 +23,7 @@ namespace SwMcp
 
         public static byte[] Window(int pid)
         {
-            IntPtr h; try { h = System.Diagnostics.Process.GetProcessById(pid).MainWindowHandle; } catch { return null; }
+            IntPtr h; try { using (System.Diagnostics.Process pr = System.Diagnostics.Process.GetProcessById(pid)) h = pr.MainWindowHandle; } catch { return null; }
             RECT r; if (h == IntPtr.Zero || IsIconic(h) || !GetWindowRect(h, out r)) return null;
             Rectangle scr = System.Windows.Forms.SystemInformation.VirtualScreen;
             int l = Math.Max(r.L, scr.Left), t = Math.Max(r.T, scr.Top), w = Math.Min(r.R, scr.Right) - l, ht = Math.Min(r.B, scr.Bottom) - t;
@@ -169,7 +169,16 @@ namespace SwMcp
             {
                 if (clean && !drawing)
                 {
-                    try { oldAppearance = app.GetUserPreferenceIntegerValue(305); oldColor = app.GetUserPreferenceIntegerValue(99); app.SetUserPreferenceIntegerValue(305, 0); app.SetUserPreferenceIntegerValue(99, 0xFFFFFF); } catch { }
+                    // background appearance and colour: recorded in pref-restore.txt before they change, so a crash or an exit mid-render
+                    // leaves them to be put back at the next call (as Light.cs does); both read before either is set
+                    try
+                    {
+                        int ap = app.GetUserPreferenceIntegerValue(305), col = app.GetUserPreferenceIntegerValue(99);
+                        Prefs.Remember("i", 305, ap.ToString(CultureInfo.InvariantCulture)); Prefs.Remember("i", 99, col.ToString(CultureInfo.InvariantCulture));
+                        oldAppearance = ap; oldColor = col;
+                        app.SetUserPreferenceIntegerValue(305, 0); app.SetUserPreferenceIntegerValue(99, 0xFFFFFF);
+                    }
+                    catch { }
                     // toggle 198 hides all types, sketches too: a sketch render hides planes, axes and origins one by one instead (D7, P22)
                     if (!sketchMode) { try { oldHide = doc.GetUserPreferenceToggle(198); if (!oldHide) { doc.SetUserPreferenceToggle(198, true); hideSet = true; } } catch { } }
                     try { if (app.GetUserPreferenceToggle(131)) { Prefs.Remember("t", 131, "1"); app.SetUserPreferenceToggle(131, false); shadowSet = true; } } catch { }
@@ -311,7 +320,7 @@ namespace SwMcp
                 Dirt(doc, dirtyBefore, ref dirtiedBy, "putting the display settings back");
                 if (shadowSet) Prefs.PutBack(app, "t", 131, "1");
                 if (oldAnim >= 0) Prefs.PutBack(app, "d", 38, oldAnim.ToString("R", CultureInfo.InvariantCulture));
-                try { if (oldAppearance >= 0) { app.SetUserPreferenceIntegerValue(305, oldAppearance); app.SetUserPreferenceIntegerValue(99, oldColor); } } catch { }
+                if (oldAppearance >= 0) { Prefs.PutBack(app, "i", 305, oldAppearance.ToString(CultureInfo.InvariantCulture)); Prefs.PutBack(app, "i", 99, oldColor.ToString(CultureInfo.InvariantCulture)); }
                 try { if (mv != null) { if (orient != null) mv.Orientation3 = (MathTransform)orient; if (scale > 0) mv.Scale2 = scale; if (trans != null) mv.Translation3 = (MathVector)trans; doc.GraphicsRedraw2(); } } catch { }
                 try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
             }

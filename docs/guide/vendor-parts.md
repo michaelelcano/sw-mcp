@@ -1,8 +1,9 @@
 sw_guide vendor-parts: purchased parts by part number from the vendor library folder (Asm.InsertVendor, Vendor.Info), mated by shape when they carry no names (Cyl, FlatAt)
 
 A purchased part (a screw, a bearing, a hinge, a motor) is not modelled: its maker publishes a CAD file, and the assembly uses
-that file as it is. The files are kept in one folder on this host, the vendor library folder, each under its part number. This
-server reads and inserts them. It never downloads one, never writes one, and never hands one on.
+that file as it is. The user gets those files from the vendor, under the vendor's terms, and keeps them in one folder on this
+host, the vendor library folder, each under its part number. This server reads and inserts them. It never downloads one, never
+writes one, and never hands one on, and the assistant never fetches one from a vendor's site.
 
 1. The vendor library folder. A host setting: vendor_root in sw-mcp.json beside sw-mcp.exe, or the environment variable
    SWMCP_VENDOR_ROOT (the variable wins); with neither, vendor-library in the work folder. sw_status shows it at the end of the
@@ -16,11 +17,13 @@ server reads and inserts them. It never downloads one, never writes one, and nev
 
 2. A part number with no file. Nothing is inserted and the call says where it looked:
        Asm.InsertVendor: there is no file for part number '<PN>' in the vendor library folder <vendor folder> (looked for
-       <PN>_*.SLDPRT, <PN>.SLDPRT, <PN>*.step and <PN>*.stp in the folder itself). This server downloads nothing: the user, or
-       the assistant's browser, downloads the part's CAD file (SLDPRT, else STEP) from the vendor's own page for that part number
-       into that folder; then call again
-   So: open the vendor's page for that part number in a browser, download the SOLIDWORKS part (a STEP file when there is none),
-   save it into the vendor folder under the name the vendor gives it, and run the call again. Ask the user before downloading.
+       <PN>_*.SLDPRT, <PN>.SLDPRT, <PN>*.step and <PN>*.stp in the folder itself). This server downloads nothing, and the
+       assistant does not fetch vendor files: ask the user to get the part's CAD file (SLDPRT, else STEP) from the vendor for that
+       part number and put it in that folder; then call again
+   So: stop and tell the user which part number is missing and which folder it goes in. The user gets the SOLIDWORKS part (a STEP
+   file when there is none) from the vendor, under the vendor's terms, and saves it into the vendor folder under the name the
+   vendor gives it; then run the call again. The assistant does not open the vendor's site, search it or download from it, even
+   in a browser, and does not offer to.
 
 3. Insert it. In a script on the assembly:
      AsmComp screw = Asm.InsertVendor("<PN>", "M3 screw", 0, 10, 0);
@@ -81,4 +84,5 @@ server reads and inserts them. It never downloads one, never writes one, and nev
      the vendor, by its part number.
    - It is never committed to a repository or attached to a message. Its part number, vendor and description are enough to find
      it again, and sw_inspect lists them.
-   - The server fetches nothing from a vendor's site, in any call.
+   - Nothing fetches a vendor file or anything else from a vendor's site: not the server, in any call, and not the assistant.
+     Only the user supplies vendor files.

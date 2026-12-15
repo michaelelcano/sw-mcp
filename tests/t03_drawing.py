@@ -2,9 +2,10 @@
 # J1 (DESIGN Phase 7): the model's dimensions come into the drawing (InsertModelAnnotations3, dimensions marked for drawing); the
 # drawing's own display dimensions are then read back per view with their full model names and counted.
 import os
-from host import work  # work_dir from tests/host.py; the folder is made on Windows only
+from host import work, require  # work_dir from tests/host.py; the folder is made on Windows only
+# Needs t01 first: it draws sw-mcp-work\t01_plate.SLDPRT, which t01 saves.
 OUT = work()
-MODEL = os.path.join(OUT, "t01_plate.SLDPRT")
+MODEL = require(os.path.join(OUT, "t01_plate.SLDPRT"), "tests/t01_build_part.py")
 VIEWS = r'''
 IDrawingDoc dr = (IDrawingDoc)doc;
 string model = @"MODELPATH";

@@ -42,6 +42,41 @@ namespace SwLib
             return d;
         }
 
+        // The document a call that changes it may work on (a sketch, a feature, a parameter, a body, a face name): the one the script
+        // started on, which sw_exec checked (one this server made, or user_file_ok), or another this server made. Model() follows the
+        // active document, so a script that activated the user's own document would otherwise change it unchecked (audit 2026-12-14;
+        // Asm.AsmWrite is the same check for assemblies).
+        public static IModelDoc2 WriteModel(string call)
+        {
+            IModelDoc2 d = Model();
+            if (MayWrite(d)) return d;
+            string start = "none"; try { if (Doc != null) start = AsmRead.DocName(Doc); } catch { start = "a document no longer open"; }
+            Fail(call + " would change " + AsmRead.DocName(d) + ", the active document, which is not the one this script started on (" + start + ") and which this server did not make, so it counts as the user's. Nothing was changed. " +
+                "Activate the script's own document again before calling " + call + ", or change " + AsmRead.DocName(d) + " in an sw_exec call of its own (a user's document needs user_file_ok, given only when the user asked for it to be changed)");
+            return d;
+        }
+
+        // The script's own document, or one this server made: by its path in created.txt once saved, by its title in this SOLIDWORKS
+        // session before that (lib/ParShare.cs).
+        internal static bool MayWrite(IModelDoc2 d)
+        {
+            if (d == null) return false;
+            if (SameDoc(d, Doc)) return true;
+            string p = ""; try { p = d.GetPathName() ?? ""; } catch { return false; }
+            if (p != "") return Par.ServerMade(p);
+            int pid = 0; string t = null; try { if (App != null) pid = App.GetProcessID(); t = d.GetTitle(); } catch { }
+            return Par.ServerMadeTitle(pid, t);
+        }
+
+        // The same document: the same COM object, the same path, or (both never saved) the same title.
+        internal static bool SameDoc(IModelDoc2 a, IModelDoc2 b)
+        {
+            if (a == null || b == null) return false; if (ReferenceEquals(a, b)) return true;
+            string pa = "", pb = "", ta = null, tb = null;
+            try { pa = a.GetPathName() ?? ""; pb = b.GetPathName() ?? ""; ta = a.GetTitle(); tb = b.GetTitle(); } catch { return false; }
+            return pa != "" ? string.Equals(pa, pb, StringComparison.OrdinalIgnoreCase) : pb == "" && string.Equals(ta, tb, StringComparison.Ordinal);
+        }
+
         public static void Print(string s) { if (Out != null) Out.AppendLine(s); }
         public static void Fail(string message) { throw new __ScriptFail(message); }
 
