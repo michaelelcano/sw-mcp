@@ -9,7 +9,8 @@ The rules themselves are in sw_guide modeling-rules, and section 5 of sw_guide i
    ERROR reports an under-defined sketch with no waiver (R1), a Fixed relation with no waiver (R2), and over-defined, unsolvable,
    dangling or broken relations (R3). It also reports a reference to another document (R5), a dimension named auto_N (R17),
    rebuild errors, and an equation that names something that no longer exists.
-   NOTE reports waived R1 or R2, rules R4, R6, R7, R9, R10, R14, R19, R20, R22 and R23, and rebuild warnings.
+   NOTE reports waived R1 or R2, rules R4, R6, R7, R9, R10, R14, R19, R20, R22 and R23 (R23 also names a sketch dimension driven by an
+   equation of two or more parameters), and rebuild warnings.
    What each sketch and feature is tied to (Phase 12; sw_guide modeling-rules R30 to R33):
    - ERROR R30: a sketch or feature built on a fillet, chamfer or pattern or mirror copy (read from IFeature.GetParents: a sketch on
      its face, a relation or dimension to its edges, an end condition to its face). Fillets on fillets and copies of copies are

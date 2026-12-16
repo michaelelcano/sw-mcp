@@ -298,12 +298,14 @@ R15 End conditions state intent: Through All for anything that must go through; 
     never Up To Next (it follows whatever face happens to come next).
 R16 Sketch on the plane or face where the feature starts; an offset plane has a named offset.
 R17 Nothing comes from automatic dimensioning (FullyDefineSketch, AutoDimension, auto_N names). No waiver.
-R18 Locations are baseline from a datum, not three or more in a row.
+R18 Locations are baseline from a datum, not three or more in a row; a material thickness is its own dimension.
 R19 No dimension to a tangent point (an arc end where it meets another segment): it moves when the radius changes.
 R20 A profile centred on an origin axis is held centred (Midpoint, Symmetric, CenterRect on the origin).
 R21 Dimensions go to geometry, or to helpers with a meaning (slot axis, symmetry axis, bolt circle, pattern frame).
 R22 A dimension name says what it controls: not d1, w or tmp; not _r on a diameter or _d on a radius.
-R23 Values are design values: more than 3 decimals (mm) or 2 (degrees) with no binding means derived, so bind it.
+R23 Values are design values: more than 3 decimals (mm) or 2 (degrees) means derived: dimension the size that was designed instead
+    (or bind it when it is a shared parameter's value). A sketch dimension driven by an equation of two or more parameters is derived
+    too: health NOTE, unless the user asked for the equation.
 R24 A rough sketch the user drew and the assistant adopted is kept exactly as drawn: 'Rough <purpose>', hidden, in 'Rough sketches', never
     used by a feature (sw_guide adopt). Health: INFO.
 R25 A reference body (a scan, another maker's STEP) is kept apart: 'Reference' folder, hidden, out of volume, mass, box and exports.
@@ -328,8 +330,8 @@ named for its purpose.
 0. Settle the layout before building here. While what goes where is still being decided, a dimensioned diagram or a quick code
    model answers it in seconds; a model built to these rules ties every detail to its core and is costly to rearrange. Build in
    SOLIDWORKS once the layout is agreed, from its parameter table, and change the model in place from then on.
-1. Intent table first, in a comment at the top of the script: the datums, the parameters, derived values as expressions, the facts that
-   are always true, and for each feature the reference it is located from.
+1. Intent table first, in a comment at the top of the script: the datums, the few shared parameters (15), the facts that are always
+   true, and for each feature the reference it is located from.
 2. Order: geometry at true size, then the intent relations, then the ties to datums, then dimensions, then Close.
 3. Count degrees of freedom before dimensioning (point 2, line 4, circle 3, arc 5; a shared end removes 2; H/V, tangent, equal,
    parallel, perpendicular, point on a curve remove 1; coincident, midpoint, concentric, collinear, symmetric remove 2). The planned
@@ -345,7 +347,9 @@ named for its purpose.
    with s.Ref(edge or vertex); sw_guide sketch). A dimension to a plane only for a position fixed in space by design. Targets, most
    stable first: origin and standard planes; earlier sketch entities; planes made from core faces; core faces; core edges and vertices.
    Never fillet, chamfer, pattern-copy or detail geometry (R30, R31). Convert Entities only for the whole outline of a core face.
-7. Baseline, not chains: each location from the same datum; a chain only inside a functional group (a pattern's pitch).
+7. Baseline for locations: each feature's location from the same datum; a chain only inside a functional group (a pattern's pitch).
+   A thickness is its own dimension: a wall, rail, rib, lip or step is dimensioned across the material, never left as the difference
+   of two dimensions from a common edge, unless the function holds the far face from that datum (say so in the intent table).
 8. Dimension what is specified, made and inspected: holes by diameter, rounds by radius, a hex across flats, a slot centre to centre
    and its width. Never to an arc's tangent point or a virtual sharp.
 9. Rounds and chamfers are features unless the radius is the profile's shape (slot ends). Angles only when the angle is the design
@@ -360,6 +364,10 @@ named for its purpose.
     _inset _af _ang _n).
 13. When Close fails, read its ""Missing in"" list: each line is a decision the script did not state.
 14. After the part builds: sw_check flex, then suppress, then health.
+15. Parameters and equations are the exception. A dimension is a plain value in its sketch, changed there or with sw_set_dimensions.
+    Make a parameter only when the user asks for one, or when one value is used in more than one place (a common wall, a fit, a
+    screw size): then every use binds to it. No dimension is driven by an expression of others (""a"" + ""b"") unless the user asks:
+    dimension the size that was designed, so nothing needs deriving.
 15. Feature order: reference geometry; the core (base, main bosses, shell; a fillet that must keep an even wall goes before the shell,
     said in the intent table as the exception and named in Ft.Core); details, each tied to the core only; draft; patterns and mirrors; fillets and chamfers
     last, largest first, with nothing built on them (R30, R31; sw_check suppress tests it).

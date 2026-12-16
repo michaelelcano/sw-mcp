@@ -101,6 +101,7 @@ namespace SwLib
         static readonly Regex AutoDim = new Regex(@"^auto_\d+$", RegexOptions.CultureInvariant);
         // R22, as lib/SkIntent.cs
         static readonly Regex GenericName = new Regex(@"^(d|dim|dimension|len|length|dist|distance|val|value|size|tmp|temp|test|new|x|y|z|w|h|r|a|l|t|n|ang|angle|rad|radius|dia|diameter)\d*$", RegexOptions.CultureInvariant);
+        static readonly Regex EqNames = new Regex("\"([^\"]+)\"");
         static readonly HashSet<string> DiaTokens = new HashSet<string> { "d", "dia", "diam", "diameter" };
         static readonly HashSet<string> RadTokens = new HashSet<string> { "r", "rad", "radius" };
         static readonly HashSet<string> AngTokens = new HashSet<string> { "ang", "angle", "deg" };
@@ -720,14 +721,25 @@ namespace SwLib
                 if (!d.IsAngle && !d.IsCount && d.Kind >= 0 && AngTokens.Contains(last)) Note(r, "R22", ds, n0, n + " is a length (" + Ctx.N(d.Value) + " mm); a name ending in _" + last + " reads as an angle.", string.Format(fix, d.Short));
             }
 
-            // R23: values that look derived
+            // R23 (b): a sketch dimension driven by an equation of two or more parameters (the user's rule, 2026-12-15: no
+            // equation-driven dimensions unless asked, or to reference a common dimension); one parameter, scaled or not, is a common dimension
+            foreach (HcDim d in driving)
+            {
+                if (d.Link == null) continue;
+                List<string> names = EqNames.Matches(d.Link).Cast<Match>().Select(m => m.Groups[1].Value).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                if (names.Count < 2) continue;
+                Note(r, "R23", "dimension " + d.Short, n0, d.Name + " (" + Ctx.N(d.Value) + Unit(d) + ") is driven by an equation of " + names.Count + " parameters: " + d.Link.Trim() + ".",
+                    "dimension the size that was designed instead (a thickness, a gap, a pitch) as a plain value, or bind it to the one shared parameter it is; keep the equation only if the user asked for it.");
+            }
+
+            // R23 (a): values that look derived
             foreach (HcDim d in free)
             {
                 if (d.IsCount) continue;
                 double scale = d.IsAngle ? 100 : 1000, v = d.Value * scale;
                 if (Math.Abs(v - Math.Round(v)) > 1e-6 * scale)
                     Note(r, "R23", "dimension " + d.Short, n0, d.Name + " = " + Ctx.N(d.Value) + (d.IsAngle ? " deg has more than 2 decimals" : " mm has more than 3 decimals") + " and no parameter.",
-                        "if it comes from another size, bind it to that expression (sw_parameters bind) so it follows; if not, round it.");
+                        "if it comes from other sizes, dimension the size that was designed instead (a thickness, a gap, a pocket) so the value is a round design value; bind it only when it is a shared parameter's value; else round it.");
             }
         }
 

@@ -16,6 +16,19 @@ namespace SwLib
     {
         public enum Use { Any, Boss, Cut, Pocket, Revolve }
         internal static SkSketch Active;
+        // The view turns to face the sketch's plane when a sketch is begun or opened, as it does for a person sketching, and the
+        // finished sketch is fitted and drawn once before it closes. false: the view is left alone.
+        public static bool FaceView = true;
+        internal static void Face(IModelDoc2 doc)
+        {
+            if (!FaceView) return;
+            try { doc.ClearSelection2(true); doc.ShowNamedView2("*Normal To", -1); } catch { }
+        }
+        internal static void ShowDrawn(IModelDoc2 doc)
+        {
+            if (!FaceView) return;
+            try { doc.ViewZoomtofit2(); doc.GraphicsRedraw2(); } catch { }
+        }
         public static void Reset() { Active = null; }
 
         internal static readonly Regex DefaultFeatureName = new Regex(@"^(Sketch|3DSketch|Boss-Extrude|Cut-Extrude|Revolve|Cut-Revolve|Fillet|Chamfer|Plane|Axis|LPattern|CirPattern|Mirror|Shell|Combine|Sheet-Metal|Base-Flange|Edge-Flange|Sketched Bend|Flat-Pattern|Miter Flange|Hem|Jog)\d+$", RegexOptions.CultureInvariant);
@@ -130,6 +143,7 @@ namespace SwLib
             if (f == null) { f = doc.FeatureByPositionReverse(0) as IFeature; if (f == null || f.GetTypeName2() != "ProfileFeature") Ctx.Fail("the new sketch's feature was not found"); }
             SkSketch s = new SkSketch(doc, sk, f, name, on, allowFix);
             try { f.Name = name; } catch { }
+            Face(doc);
             Active = s;
             Ctx.Print("Sketch '" + name + "' begun on " + on + ": " + s.Xf.AxesText() + ".");
             return s;
@@ -729,6 +743,7 @@ namespace SwLib
             if (Sk.StrictIntent && notes.Count > 0) Ctx.Fail("sketch '" + Name + "' has " + notes.Count + " intent note(s) and Sk.StrictIntent is on: " + string.Join(" | ", notes.ToArray()));
 
             Sm.AddToDB = oldAddToDB; Sm.AutoInference = oldInfer;
+            Sk.ShowDrawn(Doc);
             Sm.InsertSketch(true);
             if (Doc.SketchManager.ActiveSketch != null) Ctx.Fail("sketch '" + Name + "' did not close");
             Closed = true; Sk.Active = null;

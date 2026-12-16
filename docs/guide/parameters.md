@@ -3,6 +3,9 @@ sw_guide parameters: named parameters, their notes, binding dimensions to them, 
 A parameter is a SOLIDWORKS global variable in the part's equation table. An equation "<dimension>" = <expression> links a
 dimension to a parameter. The library writes both through IEquationMgr.Add2 (Add3 returns -1 on this install, PROBES P8). sw_guide
 modeling-rules (R7, R23) lists which sizes deserve a parameter, and sw_guide outline shows how to find the one a request means.
+Parameters are the exception, not the default (sw_guide modeling-rules, step 15): a dimension is a plain value in its sketch unless
+the user asks for a parameter or the value is used in more than one place, and no dimension is driven by an expression of other
+values unless the user asks.
 
 1. Making them in sw_exec (all values are in document units: mm, degrees, counts):
      Par.Set("plate_w", 120, note: "plate width, along X");      writes "plate_w" = 120mm 'plate width, along X

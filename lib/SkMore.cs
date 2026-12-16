@@ -33,6 +33,7 @@ namespace SwLib
             string on = "?";
             try { object[] ps = f.GetParents() as object[]; if (ps != null) foreach (object x in ps) { IFeature pf = x as IFeature; if (pf == null) continue; on = pf.GetTypeName2() == "RefPlane" ? pf.Name : "a face of " + pf.Name; break; } } catch { }
             SkSketch s = new SkSketch(doc, sk, f, f.Name, on, allowFix); s.Editing = true; s.Load();
+            Face(doc);
             Active = s;
             Ctx.Print("Sketch '" + f.Name + "' opened for editing on " + on + ": " + SkRead.StatusName(sk.GetConstrainedStatus()) + ", " + s.Segs.Count + " segments, " + s.RelationCount() + " relations, " +
                 s.Dims.Count + " dimensions; " + s.Xf.AxesText() + ".");
